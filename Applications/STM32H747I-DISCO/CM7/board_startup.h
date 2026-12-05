@@ -5,5 +5,6 @@
 
 HAL_StatusTypeDef board_clock_init(void);
 int32_t board_memory_init(void);
+void board_storage_probe(void);
 
 #endif

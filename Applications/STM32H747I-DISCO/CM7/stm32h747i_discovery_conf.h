@@ -6,6 +6,9 @@
 #define USE_COM_LOG                    0U
 #define USE_BSP_COM_FEATURE            0U
 
+#define USE_SD_BUS_WIDE_4B             1U
+#define USE_SD_HIGH_PERFORMANCE        0U
+#define BSP_SD_IT_PRIORITY             15U
 #define BSP_SDRAM_IT_PRIORITY          15U
 #define BSP_BUTTON_WAKEUP_IT_PRIORITY  15U
 #define BSP_JOY1_SEL_IT_PRIORITY       15U

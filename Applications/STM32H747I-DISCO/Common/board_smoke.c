@@ -68,6 +68,7 @@ void board_smoke_run(void)
         board_smoke_stop(memory_status);
     }
     SCB_EnableDCache();
+    board_storage_probe();
 #else
     SystemCoreClockUpdate();
     if (SysTick_Config(SystemCoreClock / 1000U) != 0U) {

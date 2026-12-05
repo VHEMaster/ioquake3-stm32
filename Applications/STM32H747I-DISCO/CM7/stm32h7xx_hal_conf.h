@@ -11,6 +11,7 @@
 #define HAL_MDMA_MODULE_ENABLED
 #define HAL_QSPI_MODULE_ENABLED
 #define HAL_SDRAM_MODULE_ENABLED
+#define HAL_SD_MODULE_ENABLED
 
 #define HSE_VALUE              25000000UL
 #define HSE_STARTUP_TIMEOUT    100UL
@@ -25,6 +26,8 @@
 #define USE_FLASH_ECC          0U
 #define USE_HAL_QSPI_REGISTER_CALLBACKS  0U
 #define USE_HAL_SDRAM_REGISTER_CALLBACKS 0U
+#define USE_HAL_SD_REGISTER_CALLBACKS    0U
+#define USE_SD_TRANSCEIVER              0U
 
 #include "stm32h7xx_hal_rcc.h"
 #include "stm32h7xx_hal_gpio.h"
@@ -35,6 +38,7 @@
 #include "stm32h7xx_hal_mdma.h"
 #include "stm32h7xx_hal_qspi.h"
 #include "stm32h7xx_hal_sdram.h"
+#include "stm32h7xx_hal_sd.h"
 
 #define assert_param(expr) ((void)0U)
 

@@ -117,7 +117,7 @@ This builds both independent images:
 - build/stm32-debug/ioq3-CM7.elf/.bin/.map (internal flash bank 1, 0x08000000)
 - build/stm32-debug/ioq3-CM4.elf/.bin/.map (internal flash bank 2, 0x08100000)
 
-The vendor startup/system/linker files are from CubeH7 v1.13.1. The smoke firmware increments debugger-visible heartbeat variables on each core and blinks LED1 through HAL/BSP on CM7. It does not initialize SDRAM, QSPI, LCD or FreeRTOS yet. The separate middleware archive build is:
+The vendor startup/system/linker files are from CubeH7 v1.13.1. The smoke firmware configures the board clock to 400 MHz on CM7 and 200 MHz on the AHB bus and CM4. Both cores increment debugger-visible heartbeat variables, and CM7 blinks LED1 through HAL/BSP. CM7 initializes SDRAM and read-only memory-mapped QSPI and checks both before enabling the data cache. LCD and FreeRTOS integration are pending. The separate middleware archive build is:
 
 ```powershell
 cmake --build --preset stm32-middleware
@@ -153,7 +153,13 @@ Replace E: with the actual SD card drive. The script does not automatically retr
 
 ## 6. Vendor drivers
 
-The trimmed CubeH7 source tree includes CMSIS for STM32H747XI, the STM32H7 HAL, the STM32H747I-DISCO BSP and the components used by that board. The build uses the board's GNU startup and linker scripts. The CM7 smoke image links the HAL core, GPIO, EXTI, flash, RCC, Cortex and the board LED driver. External memory initialization is part of the next startup stage.
+The trimmed CubeH7 source tree includes CMSIS for STM32H747XI, the STM32H7 HAL, the STM32H747I-DISCO BSP and the components used by that board. The build uses the board's GNU startup and linker scripts. CM7 uses the board BSP for LED1, 32 MiB SDRAM at `0xD0000000` and 128 MiB QSPI at `0x90000000`. The firmware uses a 100 MHz SDRAM clock and starts QSPI in STR at 32 MHz. The MPU marks both windows non-cacheable and execute-never. QSPI is read-only through the mapped window.
+
+When startup completes, `board_smoke_stage` is `BOARD_SMOKE_READY` (2), `board_smoke_status` is zero and LED1 blinks. A failure after LED initialization leaves LED1 on and the debugger shows the failed stage and status. For a data mismatch inspect `board_smoke_memory_failure`. An unexpected flash ID is visible in `board_smoke_qspi_id`.
+
+With a FAT-formatted microSD card inserted at boot, CM7 tries to read up to 64 bytes from `/ioquake3/baseq3/default.cfg` through FatFs and SDMMC polling. Inspect `board_smoke_sd` for the probe stage, BSP status, FatFs status and bytes read. A missing card or file does not stop the heartbeat. The probe opens the file read-only and unmounts the volume after the check.
+
+The SDRAM smoke check writes two patterns to the start, end and power-of-two word offsets and waits for refresh before each readback. The QSPI check reads the JEDEC manufacturer byte and compares indirect and mapped reads at both ends of the flash. It performs no erase or program operation.
 
 ## References and status
 

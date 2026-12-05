@@ -27,6 +27,7 @@ function(add_core core cpu fpu)
         target_sources(${target} PRIVATE
             "${BOARD_DIR}/CM7/board_startup.c"
             "${BOARD_DIR}/CM7/board_memory.c"
+            "${BOARD_DIR}/CM7/board_storage.c"
             "${hal}/Src/stm32h7xx_hal.c"
             "${hal}/Src/stm32h7xx_hal_cortex.c"
             "${hal}/Src/stm32h7xx_hal_exti.c"
@@ -40,10 +41,14 @@ function(add_core core cpu fpu)
             "${hal}/Src/stm32h7xx_hal_rcc_ex.c"
             "${hal}/Src/stm32h7xx_hal_qspi.c"
             "${hal}/Src/stm32h7xx_hal_sdram.c"
+            "${hal}/Src/stm32h7xx_hal_sd.c"
+            "${hal}/Src/stm32h7xx_hal_sd_ex.c"
+            "${hal}/Src/stm32h7xx_ll_sdmmc.c"
             "${hal}/Src/stm32h7xx_ll_fmc.c"
             "${bsp}/stm32h747i_discovery.c"
             "${bsp}/stm32h747i_discovery_qspi.c"
             "${bsp}/stm32h747i_discovery_sdram.c"
+            "${bsp}/stm32h747i_discovery_sd.c"
             "${bsp}/../Components/is42s32800j/is42s32800j.c"
             "${bsp}/../Components/mt25tl01g/mt25tl01g.c")
         target_include_directories(${target} PRIVATE
@@ -51,6 +56,7 @@ function(add_core core cpu fpu)
             "${bsp}"
             "${BOARD_DIR}/CM7")
         target_compile_definitions(${target} PRIVATE USE_HAL_DRIVER USE_STM32H747I_DISCO)
+        target_link_libraries(${target} PRIVATE fatfs-static)
     endif()
     set(arch -mcpu=${cpu} -mthumb -mfpu=${fpu} -mfloat-abi=hard)
     target_compile_options(${target} PRIVATE ${arch}
