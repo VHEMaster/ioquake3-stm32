@@ -283,7 +283,8 @@ namespace SWGL {
         }
 
     public:
-        void fetchVertices(Vertex currentState, VertexList &vertices, unsigned int first, unsigned int count, IndexSupplier indexSupplier) {
+        template<typename IndexReader>
+        void fetchVertices(Vertex currentState, VertexList &vertices, unsigned int first, unsigned int count, IndexReader indexSupplier) {
 
             // Reset vertex post transform cache
             for (auto &cacheEntry : m_postTransformCache) {

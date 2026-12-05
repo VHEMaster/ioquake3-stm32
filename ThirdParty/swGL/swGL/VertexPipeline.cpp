@@ -293,11 +293,10 @@ namespace SWGL {
                     break;
 
                 case GL_UNSIGNED_INT:
-                    supplier = [&idx = indices](unsigned int i) {
-
-                        return reinterpret_cast<const unsigned int *>(idx)[i];
-                    };
-                    break;
+                    m_vertexDataArray.fetchVertices(m_vertexState, m_vertices, 0U, count,
+                        [indices](unsigned int i) { return static_cast<const GLuint *>(indices)[i]; });
+                    end();
+                    return;
                 }
                     
                 m_vertexDataArray.fetchVertices(
