@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - 'dev/ai/project-infrastructure'
+      - 'dev/ai/project-infrastructure-current'
       - main
     paths-ignore:
       - 'datapack/**'
@@ -41,6 +42,8 @@ jobs:
           cmake --build --preset host-game-modules
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           ctest --preset host-debug
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build --preset host-swgl
   linux:
     runs-on: ubuntu-24.04
     steps:

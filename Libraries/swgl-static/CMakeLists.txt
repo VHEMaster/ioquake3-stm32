@@ -1,4 +1,4 @@
-# Unmodified upstream SSE/Win32 reference. Embedded static backend comes later.
+# Windows/SSE reference. The embedded backend is built separately when available.
 set(SWGL_SOURCE "${THIRD_PARTY}/swGL/swGL")
 file(GLOB SWGL_SOURCES CONFIGURE_DEPENDS "${SWGL_SOURCE}/*.cpp")
 list(REMOVE_ITEM SWGL_SOURCES "${SWGL_SOURCE}/Main.cpp")

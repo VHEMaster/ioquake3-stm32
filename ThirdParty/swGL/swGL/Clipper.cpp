@@ -1,4 +1,5 @@
-﻿#include <vector>
+﻿#include <cstddef>
+#include <vector>
 #include <intrin.h>
 #include "Vertex.h"
 #include "Triangle.h"
@@ -116,7 +117,7 @@ namespace SWGL {
             auto isUserPlane = planeIdx >= OFFSET_USER_PLANES;
             auto &planeEq = m_clipPlaneEqs[planeIdx];
 
-            for (auto i = 0U, n = vInList.size() - 1; i <= n; i++) {
+            for (std::size_t i = 0, n = vInList.size() - 1; i <= n; i++) {
 
                 Vertex &current = vInList[i];
                 Vertex &next = vInList[i == n ? 0 : i + 1];
@@ -181,7 +182,7 @@ namespace SWGL {
         }
 
         // Triangulate the vertices into a triangle fan
-        for (auto i = 1U, n = vInList.size() - 1; i < n; i++) {
+        for (std::size_t i = 1, n = vInList.size() - 1; i < n; i++) {
 
             out.emplace_back(
 

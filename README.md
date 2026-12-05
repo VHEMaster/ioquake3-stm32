@@ -30,7 +30,7 @@ $env:GIT_LFS_SKIP_SMUDGE = '1'
 git clone https://github.com/VHEMaster/ioquake3-stm32.git
 Remove-Item Env:GIT_LFS_SKIP_SMUDGE
 cd ioquake3-stm32
-git switch dev/ai/project-infrastructure
+git switch dev/ai/project-infrastructure-current
 ```
 
 Git LFS is only needed when you explicitly want the data archives.
@@ -63,7 +63,7 @@ cmake --build --preset host-game-modules
 cmake --build --preset host-swgl
 ```
 
-The latter builds the unmodified SSE Win32 swGL library and reference OpenGL32.dll in build/host-debug/swgl-reference. It is not yet integrated with the SDL OpenGL backend; do not replace the system OpenGL DLL. Static game archives are compile-only until their duplicate global symbols are isolated.
+The latter builds the Windows/SSE swGL library and reference OpenGL32.dll in build/host-debug/swgl-reference. It is not yet integrated with the SDL OpenGL backend; do not replace the system OpenGL DLL. Static game archives are compile-only until their duplicate global symbols are isolated.
 
 ## 3. Prepare game data and run on PC
 
@@ -128,9 +128,9 @@ The game folders contain extracted assets (not PK3 files). The appdata folder ho
 
 Replace E: with the actual SD card drive. The script does not automatically retrieve LFS content. No assets are included in compiled firmware.
 
-## 6. Missing vendor drivers
+## 6. Vendor drivers
 
-The imported CubeH7 ZIP did not contain the original ST HAL, CMSIS device or H747I-DISCO BSP submodule contents. The minimal H747 CMSIS device headers have been restored, allowing the initial smoke targets to use CMSIS. HAL/BSP and component driver restoration is a separate step.
+The trimmed CubeH7 source tree includes CMSIS, the STM32H7 HAL, the STM32H747I-DISCO BSP and the components used by that board. The smoke firmware uses CMSIS. Linking the board drivers and initializing the external memories are part of the next startup stage.
 
 ## References and status
 

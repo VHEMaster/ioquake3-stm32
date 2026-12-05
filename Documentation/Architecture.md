@@ -14,7 +14,7 @@ The repository is a single project with vendored sources (no submodules). Source
 ## Intended stages
 
 1. Validate host and board build infrastructure on Windows and real hardware.
-2. Restore the pinned HAL/BSP sources and implement a full board startup with clock, SDRAM (32 MiB), MPU, cache and QSPI. Add hardware diagnostics.
+2. Use the restored HAL/BSP sources to implement board startup with clock, SDRAM (32 MiB), MPU, cache and QSPI. Add hardware diagnostics.
 3. Isolate all conflicting native game module symbols, preserve independent state, replace QVM and dynamic loading.
 4. Introduce host/STM32 platform contracts, remove archive reading on embedded builds, implement FatFs loose-file backend.
 5. Introduce scalar swGL implementation with SSE reference comparisons on host.
