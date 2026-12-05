@@ -87,30 +87,19 @@
         },
         {
             "name": "STM32 CM7 (ST-LINK)",
-            "type": "cortex-debug",
+            "type": "stlinkgdbtarget",
             "request": "launch",
-            "servertype": "stlink",
-            "device": "STM32H747XI",
-            "interface": "swd",
             "cwd": "${workspaceFolder}",
-            "executable": "${workspaceFolder}/build/stm32-debug/ioq3-CM7.elf",
-            "numberOfProcessors": 2,
-            "targetProcessor": 0,
-            "runToEntryPoint": "main",
-            "preLaunchTask": "Build STM32 debug"
-        },
-        {
-            "name": "STM32 CM7 Attach (ST-LINK)",
-            "type": "cortex-debug",
-            "request": "attach",
-            "servertype": "stlink",
+            "preLaunchTask": "Build STM32 debug",
             "device": "STM32H747XI",
-            "interface": "swd",
-            "cwd": "${workspaceFolder}",
-            "executable": "${workspaceFolder}/build/stm32-debug/ioq3-CM7.elf",
-            "numberOfProcessors": 2,
-            "targetProcessor": 0,
-            "showDevDebugOutput": "raw"
+            "serverApID": "0",
+            "serverReset": "Connect under reset",
+            "runEntry": "main",
+            "imagesAndSymbols": [
+                {
+                    "imageFileName": "${workspaceFolder}/build/stm32-debug/ioq3-CM7.elf"
+                }
+            ]
         },
         {
             "name": "STM32 CM4 (ST-LINK)",

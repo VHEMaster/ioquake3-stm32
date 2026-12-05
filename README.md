@@ -44,7 +44,7 @@ Install:
 - [Ninja](https://ninja-build.org/) on PATH.
 - Git and optionally Git LFS.
 
-Open **x64 Native Tools Command Prompt for VS 2022** or Developer PowerShell with x64 MSVC activated. Confirm `cl`, `cmake --version` and `ninja --version` are available. Open the repo with `code .` from that shell. Install the recommended C/C++, CMake Tools and Cortex-Debug extensions.
+Open **x64 Native Tools Command Prompt for VS 2022** or Developer PowerShell with x64 MSVC activated. Confirm `cl`, `cmake --version` and `ninja --version` are available. Open the repo with `code .` from that shell. Install the recommended C/C++ and CMake Tools extensions.
 
 Select **Desktop Debug** via CMake: Select Configure Preset, then Configure and Build, or use:
 
@@ -127,9 +127,11 @@ The vendor startup/system/linker files are from CubeH7 v1.13.1. The smoke firmwa
 cmake --build --preset stm32-middleware
 ```
 
-Use VS Code **STM32 CM7 (ST-LINK)** or **STM32 CM4 (ST-LINK)** to debug a core. Cortex-Debug can locate CubeCLT or CubeIDE tools automatically; if not, set armToolchainPath, serverpath and stm32cubeprogrammer in the corresponding local launch configuration. Simultaneous dual-core debugging is not validated.
+Install the [STM32CubeIDE extension pack](https://marketplace.visualstudio.com/items?itemName=STMicroelectronics.stm32-vscode-extension) in the VS Code profile used for this workspace. In the STM32Cube Bundles view, install the ST-LINK GDB server, STM32CubeProgrammer and GNU Tools for STM32 bundles if prompted. The build task uses the Arm GNU toolchain available on PATH.
 
-To inspect firmware that is already running, flash the current build, let the board boot, then select **STM32 CM7 Attach (ST-LINK)**. This configuration uses the local CM7 ELF for symbols and attaches to the running target. The Debug Console shows raw GDB/MI traffic so a mismatch between the toolbar and target state can be diagnosed.
+In Run and Debug, select **STM32 CM7 (ST-LINK)** and press F5. VS Code builds `stm32-debug`, programs the CM7 ELF through the STM32Cube debug adapter and stops at `main`. Press F5 again to continue. Once LED1 starts blinking, use Pause to halt CM7 and inspect its call stack in VS Code.
+
+**STM32 CM4 (ST-LINK)** uses Cortex-Debug. If tool discovery fails for that profile, set `armToolchainPath`, `serverpath` and `stm32cubeprogrammer` in your local launch configuration.
 
 To program both internal-flash images (or use the Flash both STM32 cores task):
 
@@ -175,6 +177,7 @@ The SDRAM smoke check writes two patterns to the start, end and power-of-two wor
 - [swGL](https://github.com/h0MER247/swGL)
 - [STM32CubeH7 v1.13.1](https://github.com/STMicroelectronics/STM32CubeH7/tree/v1.13.1)
 - [CMake Presets](https://cmake.org/cmake/help/latest/manual/cmake-presets.7.html)
+- [STM32CubeIDE for Visual Studio Code debug documentation](https://dev.st.com/stm32cube-docs/stm32cubeide-vscode/latest/en/docs/markup/development/debug.html)
 - [Cortex-Debug launch attributes](https://github.com/Marus/cortex-debug/blob/master/debug_attributes.md)
 
 See [architecture](Documentation/Architecture.md), [asset layout](Documentation/Assets.md) and [middleware](Documentation/Middleware.md). Build and hardware status must be established by actual build logs and board tests; configuration files alone are not evidence of a working firmware.
