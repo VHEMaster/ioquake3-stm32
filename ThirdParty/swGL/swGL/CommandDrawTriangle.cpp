@@ -51,10 +51,10 @@ namespace SWGL {
         const auto sf = blendFactor(sourceFactor, src, dst);
         const auto df = blendFactor(destinationFactor, src, dst);
         return {
-            src.a * sf.a + dst.a * df.a,
-            src.r * sf.r + dst.r * df.r,
-            src.g * sf.g + dst.g * df.g,
-            src.b * sf.b + dst.b * df.b
+            multiplyAdd(src.a, sf.a, dst.a * df.a),
+            multiplyAdd(src.r, sf.r, dst.r * df.r),
+            multiplyAdd(src.g, sf.g, dst.g * df.g),
+            multiplyAdd(src.b, sf.b, dst.b * df.b)
         };
     }
 
@@ -231,6 +231,11 @@ namespace SWGL {
         INLINED float at(float x, float y, unsigned pixel) const {
 
             return origin[pixel] + (x * dx + y * dy);
+        }
+
+        INLINED float colorAt(float x, float y, unsigned pixel) const {
+
+            return origin[pixel] + multiplyAdd(x, dx, y * dy);
         }
     };
 
@@ -500,9 +505,9 @@ namespace SWGL {
                         }
                         const ARGBColor primary = {
                             alpha.at(sampleX, sampleY, pixel) * w[pixel],
-                            red.at(sampleX, sampleY, pixel) * w[pixel],
-                            green.at(sampleX, sampleY, pixel) * w[pixel],
-                            blue.at(sampleX, sampleY, pixel) * w[pixel]
+                            red.colorAt(sampleX, sampleY, pixel) * w[pixel],
+                            green.colorAt(sampleX, sampleY, pixel) * w[pixel],
+                            blue.colorAt(sampleX, sampleY, pixel) * w[pixel]
                         };
                         auto color = primary;
                         for (unsigned unit = 0; unit < textureCount; ++unit) {

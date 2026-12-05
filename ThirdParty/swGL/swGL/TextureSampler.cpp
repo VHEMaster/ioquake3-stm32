@@ -35,8 +35,8 @@ namespace SWGL {
 
     static INLINED ARGBColor filterLinear(const TextureMipMap &mip, const TextureCoordinates &coords, GLenum wrapS, GLenum wrapT) {
 
-        const float u = coords.s * mip.width - 0.5f;
-        const float v = coords.t * mip.height - 0.5f;
+        const float u = multiplyAdd(coords.s, mip.width, -0.5f);
+        const float v = multiplyAdd(coords.t, mip.height, -0.5f);
         const int x = floorToInt(u);
         const int y = floorToInt(v);
         const float fracX = u - static_cast<float>(x);
@@ -85,7 +85,7 @@ namespace SWGL {
             const float dudy = (quad[1].s - quad[3].s) * mip.width;
             const float dvdy = (quad[1].t - quad[3].t) * mip.height;
 
-            const float footprint = maxFloat(dudx * dudx + dvdx * dvdx, dudy * dudy + dvdy * dvdy);
+            const float footprint = maxFloat(multiplyAdd(dudx, dudx, dvdx * dvdx), multiplyAdd(dudy, dudy, dvdy * dvdy));
             // Approximate half the base-two logarithm of the squared footprint.
             int32_t bits;
             std::memcpy(&bits, &footprint, sizeof(bits));
@@ -148,6 +148,6 @@ namespace SWGL {
             scale = 0.5f / az;
         }
 
-        return filterLinear(mips[0][face], {0.5f + s * scale, 0.5f + t * scale, 0.0f}, GL_CLAMP, GL_CLAMP);
+        return filterLinear(mips[0][face], {multiplyAdd(s, scale, 0.5f), multiplyAdd(t, scale, 0.5f), 0.0f}, GL_CLAMP, GL_CLAMP);
     }
 }

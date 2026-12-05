@@ -57,7 +57,15 @@ namespace SWGL {
         return maxFloat(0.0f, minFloat(1.0f, value));
     }
 
+    INLINED float multiplyAdd(float x, float y, float addend) {
+#ifdef SWGL_SYNC_DRAW
+        return std::fma(x, y, addend);
+#else
+        return x * y + addend;
+#endif
+    }
+
     INLINED float interpolate(float weight, float first, float second) {
-        return weight * (second - first) + first;
+        return multiplyAdd(weight, second - first, first);
     }
 }
