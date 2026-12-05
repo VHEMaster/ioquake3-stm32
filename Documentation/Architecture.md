@@ -22,3 +22,5 @@ The repository is a single project with vendored sources (no submodules). Source
 7. Add display, input, audio and LwIP Ethernet integration incrementally.
 
 The CM7 storage probe opens loose baseq3 assets through FatFs and loads BSP collision data into SDRAM using the same collision loader as the desktop engine. QSPI is available as read-only mapped storage. The embedded renderer and game loop are pending.
+
+On STM32H747I-DISCO, the CM7 storage probe reached `IOQ3_MAP_READY` with `file_status = 0` for `maps/pro-q3dm13.bsp`. The probe read 3,645,916 bytes and reported 2,004 clusters and 4 inline models. Its checksum, `2098328213`, matched `sv_mapChecksum` for the same map in the Windows desktop build.
