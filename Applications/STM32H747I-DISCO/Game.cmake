@@ -23,8 +23,7 @@ list(REMOVE_ITEM COMMON_SOURCES
 list(REMOVE_ITEM CLIENT_SOURCES
     "${SOURCE_DIR}/sdl/sdl_input.c"
     "${SOURCE_DIR}/sdl/sdl_snd.c"
-    "${SOURCE_DIR}/client/libmumblelink.c"
-    "${SOURCE_DIR}/client/cl_cin.c")
+    "${SOURCE_DIR}/client/libmumblelink.c")
 
 add_library(ioq3-engine STATIC
     ${COMMON_SOURCES} ${CLIENT_SOURCES} ${SERVER_SOURCES} ${BOTLIB_SOURCES}
@@ -32,7 +31,6 @@ add_library(ioq3-engine STATIC
     ${CLIENT_LIBRARY_SOURCES} ${RENDERER_LIBRARY_SOURCES}
     "${game_module_dir}/static_vm.c"
     "${SOURCE_DIR}/null/null_input.c"
-    "${BOARD_DIR}/CM7/game_cinematics.c"
     "${BOARD_DIR}/CM7/game_net.c"
     "${BOARD_DIR}/CM7/game_glimp.c")
 target_include_directories(ioq3-engine PRIVATE "${SOURCE_DIR}"
