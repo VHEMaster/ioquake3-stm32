@@ -52,6 +52,9 @@ namespace SWGL {
         void addTriangle(Vertex &v1, Vertex &v2, Vertex &v3);
         void addLine(Vertex &v1, Vertex &v2);
         void drawTriangles();
+#ifdef SWGL_SYNC_DRAW
+        Vector projectVertex(const Vertex &vertex);
+#endif
 
     private:
         bool m_isInsideGLBegin;
@@ -70,5 +73,12 @@ namespace SWGL {
     private:
         VertexList m_vertices;
         TriangleList m_triangles;
+#ifdef SWGL_SYNC_DRAW
+        struct ProjectedVertex {
+            unsigned int index;
+            Vector position;
+        };
+        ProjectedVertex m_projectedVertices[32];
+#endif
     };
 }

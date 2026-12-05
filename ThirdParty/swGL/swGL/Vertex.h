@@ -28,5 +28,9 @@ namespace SWGL {
         Vector colorPrimary;
         Vector colorSecondary;
         Vector texCoord[SWGL_MAX_TEXTURE_UNITS];
+#ifdef SWGL_SYNC_DRAW
+        static constexpr unsigned int NoSourceIndex = ~0u;
+        unsigned int sourceIndex = NoSourceIndex;
+#endif
     };
 }

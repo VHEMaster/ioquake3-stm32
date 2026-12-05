@@ -298,22 +298,35 @@ namespace SWGL {
                         const auto *triangleIndices = static_cast<const GLuint *>(indices);
                         auto state = m_vertexState;
                         m_vertexDataArray.resetTransformCache();
+#ifdef SWGL_SYNC_DRAW
+                        for (auto &projected : m_projectedVertices) {
+
+                            projected.index = Vertex::NoSourceIndex;
+                        }
+#endif
+                        const auto fetch = [&](GLuint index) -> Vertex & {
+                            auto &vertex = m_vertexDataArray.fetchVertex(state, index);
+#ifdef SWGL_SYNC_DRAW
+                            vertex.sourceIndex = index;
+#endif
+                            return vertex;
+                        };
                         for (unsigned int i = 0; i < count / 3; ++i, triangleIndices += 3) {
 
                             const GLuint a = triangleIndices[0], b = triangleIndices[1], c = triangleIndices[2];
                             if ((a & 31) == (b & 31) || (a & 31) == (c & 31) || (b & 31) == (c & 31)) {
 
                                 // A later fetch can replace a cache entry used by this triangle.
-                                auto first = m_vertexDataArray.fetchVertex(state, a);
-                                auto second = m_vertexDataArray.fetchVertex(state, b);
-                                auto &third = m_vertexDataArray.fetchVertex(state, c);
+                                auto first = fetch(a);
+                                auto second = fetch(b);
+                                auto &third = fetch(c);
                                 addTriangle(first, second, third);
                             }
                             else {
 
-                                auto &first = m_vertexDataArray.fetchVertex(state, a);
-                                auto &second = m_vertexDataArray.fetchVertex(state, b);
-                                auto &third = m_vertexDataArray.fetchVertex(state, c);
+                                auto &first = fetch(a);
+                                auto &second = fetch(b);
+                                auto &third = fetch(c);
                                 addTriangle(first, second, third);
                             }
                         }
@@ -360,6 +373,29 @@ namespace SWGL {
 
 
 
+#ifdef SWGL_SYNC_DRAW
+    Vector VertexPipeline::projectVertex(const Vertex &vertex) {
+
+        const auto index = vertex.sourceIndex;
+        auto &cached = m_projectedVertices[index & 31u];
+        if (index != Vertex::NoSourceIndex && cached.index == index) {
+
+            return cached.position;
+        }
+
+        const auto &proj = vertex.posProj;
+        const float rhw = 1.0f / proj.w();
+        Vector position(proj.x() * rhw, proj.y() * rhw, proj.z() * rhw, rhw);
+        m_viewport.transform(position);
+        if (index != Vertex::NoSourceIndex) {
+
+            cached.index = index;
+            cached.position = position;
+        }
+        return position;
+    }
+#endif
+
     void VertexPipeline::drawTriangles() {
 
         if (m_lighting.isEnabled()) {
@@ -373,6 +409,10 @@ namespace SWGL {
 
                 for (auto &v : t.v) {
 
+#ifdef SWGL_SYNC_DRAW
+                    v.posObj = projectVertex(v);
+                    const float rhw = v.posObj.w();
+#else
                     auto &proj = v.posProj;
                     auto &raster = v.posObj;
 
@@ -383,6 +423,8 @@ namespace SWGL {
                     raster.z() = proj.z() * rhw;
                     raster.y() = proj.y() * rhw;
                     raster.x() = proj.x() * rhw;
+                    m_viewport.transform(raster);
+#endif
 
                     v.colorPrimary *= rhw;
                     v.colorSecondary *= rhw;
@@ -391,8 +433,6 @@ namespace SWGL {
                         texCoord *= rhw;
                     }
 
-                    // Viewport transformation
-                    m_viewport.transform(raster);
                 }
             }
 
