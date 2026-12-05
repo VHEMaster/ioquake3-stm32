@@ -3,9 +3,6 @@
 #include "board_startup.h"
 #ifdef IOQ3_STM32_GAME
 #include "board_touch.h"
-_Static_assert(BOARD_TOUCH_WIDTH * BOARD_TOUCH_HEIGHT * sizeof(uint16_t) +
-               BOARD_TOUCH_OVERLAY_BYTES <= BOARD_FRAMEBUFFER_RESERVATION,
-               "LCD layers must fit in non-cacheable SDRAM");
 #endif
 #include "stm32h747i_discovery_lcd.h"
 #include "stm32h747i_discovery_sdram.h"
@@ -27,7 +24,11 @@ const board_framebuffer_t board_framebuffer = {
 
 const board_memory_span_t board_game_memory = {
     .base = (void *)(SDRAM_DEVICE_ADDR + BOARD_FRAMEBUFFER_RESERVATION),
+#ifdef IOQ3_STM32_GAME
+    .size = SDRAM_DEVICE_SIZE - BOARD_FRAMEBUFFER_RESERVATION - BOARD_TOUCH_SDRAM_RESERVATION
+#else
     .size = SDRAM_DEVICE_SIZE - BOARD_FRAMEBUFFER_RESERVATION
+#endif
 };
 
 int32_t board_display_init(void)

@@ -175,7 +175,7 @@ qboolean SNDDMA_Init(void)
 {
     const size_t lcd_bytes = board_framebuffer.pitch_bytes * board_framebuffer.height;
     const size_t offset = (lcd_bytes + 31U) & ~(size_t)31U;
-    const size_t limit = BOARD_FRAMEBUFFER_RESERVATION - BOARD_TOUCH_OVERLAY_BYTES;
+    const size_t limit = BOARD_FRAMEBUFFER_RESERVATION;
     if (offset > limit || AUDIO_DMA_BYTES > limit - offset) {
         Com_Printf("Audio DMA buffer does not fit after the LCD framebuffer.\n");
         return qfalse;

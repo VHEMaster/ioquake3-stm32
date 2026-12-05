@@ -143,6 +143,17 @@ board_touch_input_t board_touch_read(bool active)
     return input;
 }
 
+uint8_t board_touch_thumbs(board_touch_point_t points[2])
+{
+    const uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+    points[0] = controls.input.thumb[0];
+    points[1] = controls.input.thumb[1];
+    const uint8_t held = controls.input.held;
+    __set_PRIMASK(primask);
+    return held;
+}
+
 bool board_touch_suspend_bus(void)
 {
     bus_suspended = true;

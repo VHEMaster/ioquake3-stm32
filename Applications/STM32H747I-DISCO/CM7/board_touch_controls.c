@@ -2,14 +2,13 @@
 
 #define STICK_TRAVEL 48
 #define STICK_DEAD_ZONE 7
-#define BUTTON_HIT_RADIUS 43
 #define UNASSIGNED BOARD_TOUCH_CONTROL_COUNT
 
 const board_touch_point_t board_touch_centers[BOARD_TOUCH_CONTROL_COUNT] = {
-    [BOARD_TOUCH_MOVE] = { 84, 433 },
-    [BOARD_TOUCH_LOOK] = { 550, 433 },
-    [BOARD_TOUCH_FIRE] = { 655, 433 },
-    [BOARD_TOUCH_JUMP] = { 751, 433 }
+    [BOARD_TOUCH_MOVE] = { 104, 356 },
+    [BOARD_TOUCH_LOOK] = { 696, 356 },
+    [BOARD_TOUCH_FIRE] = { 638, 222 },
+    [BOARD_TOUCH_JUMP] = { 750, 222 }
 };
 
 static int stick_axis(int delta, bool look)
@@ -28,21 +27,40 @@ static int stick_axis(int delta, bool look)
 
 static uint8_t pick_control(board_touch_point_t point, uint8_t occupied)
 {
-    if (point.y < (int)BOARD_TOUCH_HEIGHT / 2) {
-        return UNASSIGNED;
-    }
-    if (point.x < (int)BOARD_TOUCH_WIDTH / 2) {
-        return occupied & (1U << BOARD_TOUCH_MOVE) ? UNASSIGNED : BOARD_TOUCH_MOVE;
-    }
-    for (uint8_t button = BOARD_TOUCH_FIRE; button <= BOARD_TOUCH_JUMP; ++button) {
-        const int dx = point.x - board_touch_centers[button].x;
-        const int dy = point.y - board_touch_centers[button].y;
-        if (dx * dx + dy * dy <= BUTTON_HIT_RADIUS * BUTTON_HIT_RADIUS &&
-            !(occupied & (1U << button))) {
-            return button;
+    for (uint8_t control = 0; control < BOARD_TOUCH_CONTROL_COUNT; ++control) {
+        const int dx = point.x - board_touch_centers[control].x;
+        const int dy = point.y - board_touch_centers[control].y;
+        const int radius = control <= BOARD_TOUCH_LOOK ? BOARD_TOUCH_STICK_RADIUS :
+                                                        BOARD_TOUCH_BUTTON_RADIUS;
+        if (dx * dx + dy * dy <= radius * radius && !(occupied & (1U << control))) {
+            return control;
         }
     }
-    return occupied & (1U << BOARD_TOUCH_LOOK) ? UNASSIGNED : BOARD_TOUCH_LOOK;
+    return UNASSIGNED;
+}
+
+static board_touch_point_t thumb_position(board_touch_point_t point, uint8_t control)
+{
+    const board_touch_point_t center = board_touch_centers[control];
+    int dx = point.x - center.x;
+    int dy = point.y - center.y;
+    const int squared = dx * dx + dy * dy;
+    const int limit = BOARD_TOUCH_THUMB_TRAVEL;
+    if (squared > limit * limit) {
+        /* Round the distance up so the entire thumb stays inside the ring. */
+        int lo = limit, hi = BOARD_TOUCH_WIDTH + BOARD_TOUCH_HEIGHT;
+        while (lo < hi) {
+            const int mid = (lo + hi) / 2;
+            if (mid * mid < squared) {
+                lo = mid + 1;
+            } else {
+                hi = mid;
+            }
+        }
+        dx = dx * limit / lo;
+        dy = dy * limit / lo;
+    }
+    return (board_touch_point_t){ (int16_t)(center.x + dx), (int16_t)(center.y + dy) };
 }
 
 bool board_touch_controls_sample(board_touch_controls_t *controls,
@@ -109,6 +127,9 @@ bool board_touch_controls_sample(board_touch_controls_t *controls,
             continue;
         }
         occupied |= 1U << control;
+        if (control <= BOARD_TOUCH_LOOK) {
+            input.thumb[control] = thumb_position(points[i], control);
+        }
         const int dx = points[i].x - controls->fingers[slot].origin.x;
         const int dy = points[i].y - controls->fingers[slot].origin.y;
         if (control == BOARD_TOUCH_MOVE) {

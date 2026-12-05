@@ -24,6 +24,12 @@
   } >VM_RAM
   __ioq3_heap_end = ORIGIN(VM_RAM) + LENGTH(VM_RAM);
 
+  .touch_overlay (NOLOAD) : ALIGN(32)
+  {
+    __touch_overlay_start = .;
+    *(.touch_overlay)
+  } >TOUCH_RAM
+
   .ioq3_stack (NOLOAD) :
   {
     . += LENGTH(STACK_RAM);

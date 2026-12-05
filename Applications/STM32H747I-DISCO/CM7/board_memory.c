@@ -28,6 +28,11 @@ enum board_memory_cache_policy {
 #define FRAMEBUFFER_MPU_REGION MPU_REGION_NUMBER2
 #define QSPI_XIP_MPU_REGION MPU_REGION_NUMBER3
 
+#ifdef IOQ3_STM32_GAME
+extern unsigned char __touch_overlay_start[];
+#define TOUCH_MPU_REGION MPU_REGION_NUMBER5
+#endif
+
 static void board_memory_region(uint8_t region, uint32_t address, uint8_t size,
                                 uint8_t access, uint8_t disable_execute,
                                 enum board_memory_cache_policy policy)
@@ -182,6 +187,11 @@ int32_t board_memory_init(void)
     };
 
     HAL_MPU_Disable();
+#ifdef IOQ3_STM32_GAME
+    board_memory_region(TOUCH_MPU_REGION, (uint32_t)(uintptr_t)__touch_overlay_start,
+                        MPU_REGION_SIZE_512KB, MPU_REGION_FULL_ACCESS,
+                        MPU_INSTRUCTION_ACCESS_DISABLE, BOARD_MEMORY_NON_CACHEABLE);
+#endif
     board_memory_region(SDRAM_MPU_REGION, SDRAM_DEVICE_ADDR, MPU_REGION_SIZE_32MB,
                         MPU_REGION_NO_ACCESS, MPU_INSTRUCTION_ACCESS_DISABLE,
                         BOARD_MEMORY_NON_CACHEABLE);
