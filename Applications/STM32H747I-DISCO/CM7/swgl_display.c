@@ -44,6 +44,8 @@ static bool frame_dma_init(void)
     return true;
 }
 
+volatile float DEBUG_DIFF = 0;
+
 void board_swgl_present(void)
 {
   if (!dma_ready) {
@@ -53,6 +55,9 @@ void board_swgl_present(void)
           board_lcd_copy_errors++;
           return;
       }
+      CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+      DWT->CYCCNT = 0;
+      DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
   }
 
 
@@ -65,6 +70,7 @@ void board_swgl_present(void)
     board_console_stop();
 
 
+    /*
     SCB_CleanDCache();
     __HAL_DMA2D_CLEAR_FLAG(&hlcd_dma2d, DMA2D_FLAG_TC | DMA2D_FLAG_TE | DMA2D_FLAG_CE);
     if (HAL_DMA2D_Start_IT(&hlcd_dma2d, (uint32_t)(uintptr_t)source,
@@ -72,9 +78,12 @@ void board_swgl_present(void)
                            BOARD_SWGL_WIDTH, BOARD_SWGL_HEIGHT) != HAL_OK) {
         frame_copy_error(&hlcd_dma2d);
     }
+    */
 
-    /*
-    uint16_t scanline[BOARD_SWGL_WIDTH * 2U];
+
+    uint32_t start = DWT->CYCCNT;
+
+    uint16_t scanline[BOARD_SWGL_WIDTH * BOARD_SWGL_SCALE];
     uint8_t *destination = (uint8_t *)board_framebuffer.pixels;
     for (unsigned int y = 0; y < BOARD_SWGL_HEIGHT; y++) {
         const unsigned int *row = source + (BOARD_SWGL_HEIGHT - 1U - y) * stride;
@@ -82,16 +91,20 @@ void board_swgl_present(void)
             uint32_t color = row[x];
             uint16_t rgb565 = ((color >> 8) & 0xf800U) | ((color >> 5) & 0x07e0U) |
                               ((color >> 3) & 0x001fU);
-            scanline[x * 2U] = rgb565;
-            scanline[x * 2U + 1U] = rgb565;
+            for(unsigned int i = 0; i < BOARD_SWGL_SCALE; i++) {
+              scanline[x * BOARD_SWGL_SCALE + i] = rgb565;
+            }
         }
-        memcpy(destination, scanline, sizeof(scanline));
-        destination += board_framebuffer.pitch_bytes;
-        memcpy(destination, scanline, sizeof(scanline));
-        destination += board_framebuffer.pitch_bytes;
+        for(unsigned int i = 0; i < BOARD_SWGL_SCALE; i++) {
+          memcpy(destination, scanline, sizeof(scanline));
+          destination += board_framebuffer.pitch_bytes;
+        }
     }
-    __DSB();
-    */
+    SCB_CleanDCache();
+
+    uint32_t stop = DWT->CYCCNT;
+    DEBUG_DIFF = (float)(stop - start) / 400000.0f;
+
 }
 
 void board_swgl_stop(void)
