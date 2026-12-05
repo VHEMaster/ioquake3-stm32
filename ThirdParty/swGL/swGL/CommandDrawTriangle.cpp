@@ -128,6 +128,9 @@ namespace SWGL {
         auto &writeDepthAfterAlphaTest = m_state->deferedDepthWrite;
         auto writeDepthAfterDepthTest = depthTesting.isWriteEnabled() && !writeDepthAfterAlphaTest;
         auto &textureState = m_state->textures;
+#ifdef SWGL_STM32_TOP_DOWN
+        const bool storeUnblendedColor = !blending.isEnabled() && colorMask.getMask() == -1;
+#endif
 
 #ifdef SWGL_SYNC_DRAW
         for (auto &t : m_triangles) {
@@ -789,7 +792,8 @@ namespace SWGL {
                         const int column = x - drawBuffer.getMinX();
                         auto *bottom = drawBuffer.getColorRow(y) + column;
                         auto *top = bottom - drawBuffer.getWidth();
-                        QInt quadBackbuffer = _mm_set_epi32(top[1], top[0], bottom[1], bottom[0]);
+                        QInt quadBackbuffer = storeUnblendedColor ? _mm_setzero_si128() :
+                            _mm_set_epi32(top[1], top[0], bottom[1], bottom[0]);
 #else
                         QInt quadBackbuffer = _mm_load_si128(reinterpret_cast<QInt *>(colorBuffer));
 #endif
@@ -937,6 +941,16 @@ namespace SWGL {
                         }
 
                         quadBlendingResult = getIntegerRGBA(srcColor);
+#ifdef SWGL_STM32_TOP_DOWN
+                        if (storeUnblendedColor) {
+
+                            if (SIMD::extract<0>(fragmentMask)) { bottom[0] = SIMD::extract<0>(quadBlendingResult); }
+                            if (SIMD::extract<1>(fragmentMask)) { bottom[1] = SIMD::extract<1>(quadBlendingResult); }
+                            if (SIMD::extract<2>(fragmentMask)) { top[0] = SIMD::extract<2>(quadBlendingResult); }
+                            if (SIMD::extract<3>(fragmentMask)) { top[1] = SIMD::extract<3>(quadBlendingResult); }
+                            goto nextQuad;
+                        }
+#endif
 
 
                         //
