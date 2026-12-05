@@ -3,6 +3,8 @@
 #include "Context.h"
 #include "Portable.h"
 
+static_assert(sizeof(unsigned int) == 4, "swGL pixels must be 32-bit");
+
 namespace {
     SWGL::ContextID contextId;
 }
@@ -24,7 +26,7 @@ void swgl_close(void) {
     }
 }
 
-const uint32_t *swgl_present(int *stride) {
+const unsigned int *swgl_present(int *stride) {
     const auto &context = SWGL::Context::getCurrentContext();
     if (!context || !stride) {
         return nullptr;

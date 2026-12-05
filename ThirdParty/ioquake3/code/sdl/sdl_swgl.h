@@ -38,7 +38,7 @@ static void GLimp_SWGLSwapWindow(SDL_Window *window)
 {
 	SDL_Surface *screen = SDL_GetWindowSurface(window);
 	int stride, row;
-	const uint32_t *pixels;
+	const unsigned int *pixels;
 
 	if (!screen || !swgl_frame)
 		return;

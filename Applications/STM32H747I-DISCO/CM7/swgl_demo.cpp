@@ -30,7 +30,7 @@ namespace {
 
     void present() {
         int stride;
-        const uint32_t *source = swgl_present(&stride);
+        const unsigned int *source = swgl_present(&stride);
         if (!source) {
             return;
         }
@@ -38,7 +38,7 @@ namespace {
         uint16_t scanline[width * scale];
         auto *destination = reinterpret_cast<uint8_t *>(board_framebuffer.pixels);
         for (unsigned int y = 0; y < height; y++) {
-            const uint32_t *row = source + (height - 1U - y) * stride;
+            const unsigned int *row = source + (height - 1U - y) * stride;
             for (unsigned int x = 0; x < width; x++) {
                 const uint16_t color = rgb565(row[x]);
                 scanline[x * scale] = color;
