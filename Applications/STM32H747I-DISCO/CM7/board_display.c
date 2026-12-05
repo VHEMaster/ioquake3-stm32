@@ -1,6 +1,12 @@
 #include <string.h>
 #include "board_platform.h"
 #include "board_startup.h"
+#ifdef IOQ3_STM32_GAME
+#include "board_touch.h"
+_Static_assert(BOARD_TOUCH_WIDTH * BOARD_TOUCH_HEIGHT * sizeof(uint16_t) +
+               BOARD_TOUCH_OVERLAY_BYTES <= BOARD_FRAMEBUFFER_RESERVATION,
+               "LCD layers must fit in non-cacheable SDRAM");
+#endif
 #include "stm32h747i_discovery_lcd.h"
 #include "stm32h747i_discovery_sdram.h"
 

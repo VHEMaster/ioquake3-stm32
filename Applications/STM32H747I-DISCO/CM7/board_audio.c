@@ -1,4 +1,5 @@
 #include "board_audio_config.h"
+#include "board_touch.h"
 
 #if IOQ3_STM32_AUDIO_ENABLED
 #include "client/snd_local.h"
@@ -174,8 +175,8 @@ qboolean SNDDMA_Init(void)
 {
     const size_t lcd_bytes = board_framebuffer.pitch_bytes * board_framebuffer.height;
     const size_t offset = (lcd_bytes + 31U) & ~(size_t)31U;
-    if (offset > BOARD_FRAMEBUFFER_RESERVATION ||
-        AUDIO_DMA_BYTES > BOARD_FRAMEBUFFER_RESERVATION - offset) {
+    const size_t limit = BOARD_FRAMEBUFFER_RESERVATION - BOARD_TOUCH_OVERLAY_BYTES;
+    if (offset > limit || AUDIO_DMA_BYTES > limit - offset) {
         Com_Printf("Audio DMA buffer does not fit after the LCD framebuffer.\n");
         return qfalse;
     }
@@ -192,14 +193,22 @@ qboolean SNDDMA_Init(void)
         audio_transport_stop();
         return qfalse;
     }
+    if (!board_touch_suspend_bus()) {
+        Com_Printf("Could not acquire I2C4 for the WM8994 headphone output.\n");
+        audio_transport_stop();
+        return qfalse;
+    }
     if (audio_codec_init() != WM8994_OK) {
+        board_touch_resume_bus();
         Com_Printf("Could not initialize the WM8994 headphone output.\n");
         audio_transport_stop();
         return qfalse;
     }
 
-    if (HAL_SAI_Transmit_DMA(&sai, buffer, AUDIO_DMA_SAMPLES) != HAL_OK ||
-        WM8994_Play(&codec) != WM8994_OK) {
+    const bool playing = HAL_SAI_Transmit_DMA(&sai, buffer, AUDIO_DMA_SAMPLES) == HAL_OK &&
+                         WM8994_Play(&codec) == WM8994_OK;
+    board_touch_resume_bus();
+    if (!playing) {
         Com_Printf("Could not start headphone playback.\n");
         SNDDMA_Shutdown();
         return qfalse;
@@ -251,7 +260,10 @@ unsigned int SNDDMA_GetPlayedFrames(void)
 
 void SNDDMA_Shutdown(void)
 {
-    WM8994_Stop(&codec, WM8994_PDWN_HW);
+    if (board_touch_suspend_bus()) {
+        WM8994_Stop(&codec, WM8994_PDWN_HW);
+        board_touch_resume_bus();
+    }
     audio_transport_stop();
     Com_Memset(&dma, 0, sizeof(dma));
 }

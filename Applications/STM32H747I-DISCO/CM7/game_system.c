@@ -6,6 +6,7 @@
 #include "board_console.h"
 #include "board_network.h"
 #include "board_platform.h"
+#include "board_touch.h"
 #include "stm32h7xx_hal.h"
 #include "swgl_display.h"
 
@@ -86,6 +87,7 @@ void board_game_run(void)
     const bool dhcp_ready = wait_for_dhcp();
     puts("Starting ioquake3 on CM7...");
     Com_Init(command);
+    IN_Init(NULL);
     NET_Init();
     if (dhcp_ready) {
         Sys_ShowIP();
@@ -128,6 +130,8 @@ void Sys_Error(const char *format, ...)
     vsnprintf(board_game_error, sizeof(board_game_error), format, arguments);
     va_end(arguments);
     board_game_stage = BOARD_GAME_ERROR;
+    board_touch_read(false);
+    board_touch_overlay_update(false, 0U);
     board_swgl_stop();
     board_console_error_line(board_game_error);
     game_halt();
@@ -136,6 +140,8 @@ void Sys_Error(const char *format, ...)
 void Sys_Quit(void)
 {
     board_game_stage = BOARD_GAME_QUIT;
+    board_touch_read(false);
+    board_touch_overlay_update(false, 0U);
     game_halt();
 }
 

@@ -30,7 +30,7 @@ add_library(ioq3-engine STATIC
     ${RENDERER_COMMON_SOURCES} ${RENDERER_GL1_SOURCES}
     ${CLIENT_LIBRARY_SOURCES} ${RENDERER_LIBRARY_SOURCES}
     "${game_module_dir}/static_vm.c"
-    "${SOURCE_DIR}/null/null_input.c"
+    "${BOARD_DIR}/CM7/game_input.c"
     "${BOARD_DIR}/CM7/game_net.c"
     "${BOARD_DIR}/CM7/game_glimp.c")
 set(IOQ3_STM32_AUDIO_BUFFER_MS "" CACHE STRING "Override the CM7 headphone PCM buffer duration in milliseconds")
@@ -93,6 +93,9 @@ function(add_board_game target board_linker)
         "${hal}/Src/stm32h7xx_hal_eth.c"
         "${bsp}/../Components/lan8742/lan8742.c"
         "${BOARD_DIR}/CM7/board_buttons.c"
+        "${BOARD_DIR}/CM7/board_touch.c"
+        "${BOARD_DIR}/CM7/board_touch_controls.c"
+        "${BOARD_DIR}/CM7/board_touch_overlay.c"
         "${hal}/Src/stm32h7xx_hal_sai.c"
         "${hal}/Src/stm32h7xx_hal_sai_ex.c"
         "${bsp}/../Components/wm8994/wm8994.c"
@@ -101,7 +104,8 @@ function(add_board_game target board_linker)
         "${BOARD_DIR}/CM7/game_files.c")
     target_include_directories(${target} PRIVATE
         "${bsp}/../Components/wm8994"
-        "${bsp}/../Components/lan8742")
+        "${bsp}/../Components/lan8742"
+        "${bsp}/../Components/ft6x06")
     target_compile_definitions(${target} PRIVATE IOQ3_STM32_GAME)
     if(NOT IOQ3_STM32_AUDIO_BUFFER_MS STREQUAL "")
         target_compile_definitions(${target} PRIVATE IOQ3_STM32_AUDIO_BUFFER_MS=${IOQ3_STM32_AUDIO_BUFFER_MS})

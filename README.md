@@ -188,7 +188,7 @@ CM7 enables I-cache and D-cache after initializing the external memory and its M
 
 Debug or program `build/stm32-game/ioq3-CM7.elf` with ST-LINK through AP0. The ELF uses flash in both banks and leaves the first 128 KiB sector of bank 2 for the current CM4 image. Use the ELF with sector erase so the programmer skips that sector. Option bytes stay at their existing settings.
 
-The firmware shows the LCD console during initialization, waits for DHCP before initializing ioquake3 and falls back to a local `q3dm17` game if DHCP is unavailable. swGL renders at 400 × 240 and presents on the 800 × 480 LCD. The CM7 board buttons provide game input. The game can play RoQ cinematics from the SD card. Game audio uses the headphone jack (CN11). RoQ video plays without audio on STM32. Bots are disabled in the default local game. Check `board_game_stage == BOARD_GAME_PLAYING` and an increasing `board_game_frames` in CubeIDE. On a fatal engine error, inspect `board_game_error` or read the message on the LCD.
+The firmware shows the LCD console during initialization, waits for DHCP before initializing ioquake3 and falls back to a local `q3dm17` game if DHCP is unavailable. swGL renders at 400 × 240 and presents on the 800 × 480 LCD. The touchscreen and CM7 board buttons provide game input. The game can play RoQ cinematics from the SD card. Game audio uses the headphone jack (CN11). RoQ video plays without audio on STM32. Bots are disabled in the default local game. Check `board_game_stage == BOARD_GAME_PLAYING` and an increasing `board_game_frames` in CubeIDE. On a fatal engine error, inspect `board_game_error` or read the message on the LCD.
 
 Game memory uses the ioquake3 zone and hunk as well as the Newlib heap in SDRAM. The zone and Newlib both reuse freed allocations, while the hunk retains level data until it is cleared. The RoQ decoder allocates its frame buffers, codebooks and file workspace from the SDRAM heap when playback starts and frees them when the last cinematic closes.
 
@@ -215,6 +215,22 @@ The engine prints the DHCP address after startup when a lease was obtained.
 In the debugger, `board_ethernet_status` exposes the initialization code, PHY
 identifier and link, DHCP start result, and Ethernet frame counters.
 An initialization code of `-2` means the LAN8742A did not respond with its expected ID.
+
+### CM7 touchscreen controls
+
+The overlay appears during a match. Touch and drag on the lower left to move
+and on the lower right to aim. The right-hand crosshair button fires and the
+arrow jumps. Keep the right thumb down on either action button and drag it to
+aim while the left thumb moves. The FT6x06 tracks two simultaneous contacts.
+Use the board joystick in menus.
+
+The firmware polls the touch controller every 8 ms using the I2C4 interrupts.
+The four stick axes use ioquake3's joystick input. Adjust aim with the normal
+`j_yaw` and `j_pitch` cvars. The fire button defaults to `JOY31` bound to
+`+attack` when that key has no binding. The alpha overlay uses the second LTDC
+layer and occupies 147,200 bytes of the existing non-cacheable LCD reservation.
+In CubeIDE, `board_touch_status == 1` means the controller responded with its
+expected ID. `board_touch_overlay_errors` counts failed overlay redraws.
 
 ### CM7 headphone audio
 

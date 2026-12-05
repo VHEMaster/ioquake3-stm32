@@ -11,6 +11,7 @@
 
 #if defined(IOQ3_STM32_GAME)
 #include "board_buttons.h"
+#include "board_touch.h"
 
 void board_game_run(void);
 #elif defined(IOQ3_STM32_SWGL_DEMO)
@@ -26,6 +27,7 @@ void SysTick_Handler(void)
     HAL_IncTick();
 #ifdef IOQ3_STM32_GAME
     board_buttons_tick();
+    board_touch_tick();
 #endif
 }
 

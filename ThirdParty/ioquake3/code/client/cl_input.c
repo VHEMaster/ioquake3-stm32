@@ -396,7 +396,12 @@ void CL_JoystickMove( usercmd_t *cmd ) {
 	float right   = j_side->value    * cl.joystickAxis[j_side_axis->integer];
 	float forward = j_forward->value * cl.joystickAxis[j_forward_axis->integer];
 	float pitch   = j_pitch->value   * cl.joystickAxis[j_pitch_axis->integer];
+#ifdef IOQ3_PLATFORM_STM32
+	// The touchscreen jump button supplies a digital value on the up axis.
+	float up      = cl.joystickAxis[j_up_axis->integer];
+#else
 	float up      = j_up->value      * cl.joystickAxis[j_up_axis->integer];
+#endif
 
 	if ( !(in_speed.active ^ cl_run->integer) ) {
 		cmd->buttons |= BUTTON_WALKING;
@@ -416,10 +421,13 @@ void CL_JoystickMove( usercmd_t *cmd ) {
 		cmd->rightmove = ClampChar( cmd->rightmove + (int)yaw );
 	}
 
+#ifndef IOQ3_PLATFORM_STM32
 	if ( in_mlooking ) {
 		cl.viewangles[PITCH] += anglespeed * forward;
 		cmd->forwardmove = ClampChar( cmd->forwardmove + (int)pitch );
-	} else {
+	} else
+#endif
+	{
 		cl.viewangles[PITCH] += anglespeed * pitch;
 		cmd->forwardmove = ClampChar( cmd->forwardmove + (int)forward );
 	}
