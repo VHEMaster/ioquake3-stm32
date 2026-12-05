@@ -21,4 +21,4 @@ The repository is a single project with vendored sources (no submodules). Source
 6. Link engine, renderer, modules and platform on STM32. Profile actual memory and speed before optimizing.
 7. Add display, input, audio and LwIP Ethernet integration incrementally.
 
-No code or game data is allocated in SDRAM or QSPI by the current smoke firmware.
+The CM7 storage probe opens loose baseq3 assets through FatFs and loads BSP collision data into SDRAM using the same collision loader as the desktop engine. QSPI is available as read-only mapped storage. The embedded renderer and game loop are pending.

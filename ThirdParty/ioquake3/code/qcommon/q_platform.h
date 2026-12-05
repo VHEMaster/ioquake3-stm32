@@ -340,6 +340,15 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 #endif
 
+#ifdef IOQ3_PLATFORM_STM32
+#define OS_STRING "stm32"
+#define ARCH_STRING "arm"
+#define ID_INLINE inline
+#define PATH_SEP '/'
+#define DLL_EXT ""
+#define Q3_LITTLE_ENDIAN
+#endif
+
 //===========================================================================
 
 // Catch missing defines in above blocks

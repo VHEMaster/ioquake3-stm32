@@ -373,11 +373,24 @@ PATCH COLLIDE GENERATION
 ================================================================================
 */
 
-static	int				numPlanes;
-static	patchPlane_t	planes[MAX_PATCH_PLANES];
+static int numPlanes, numFacets;
 
-static	int				numFacets;
-static	facet_t			facets[MAX_FACETS];
+#ifdef IOQ3_MAP_PROBE
+static patchPlane_t *planes;
+static facet_t *facets;
+static cGrid_t *patchGrid;
+static int (*patchGridPlanes)[MAX_GRID_SIZE][2];
+
+void CM_InitPatchWorkspace( void ) {
+	planes = Hunk_Alloc( sizeof(*planes) * MAX_PATCH_PLANES, h_high );
+	facets = Hunk_Alloc( sizeof(*facets) * MAX_FACETS, h_high );
+	patchGrid = Hunk_Alloc( sizeof(*patchGrid), h_high );
+	patchGridPlanes = Hunk_Alloc( sizeof(*patchGridPlanes) * MAX_GRID_SIZE, h_high );
+}
+#else
+static patchPlane_t planes[MAX_PATCH_PLANES];
+static facet_t facets[MAX_FACETS];
+#endif
 
 #define	NORMAL_EPSILON	0.0001
 #define	DIST_EPSILON	0.02
@@ -967,7 +980,11 @@ CM_PatchCollideFromGrid
 static void CM_PatchCollideFromGrid( cGrid_t *grid, patchCollide_t *pf ) {
 	int				i, j;
 	float			*p1, *p2, *p3;
+#ifdef IOQ3_MAP_PROBE
+	int (*gridPlanes)[MAX_GRID_SIZE][2] = patchGridPlanes;
+#else
 	int				gridPlanes[MAX_GRID_SIZE][MAX_GRID_SIZE][2];
+#endif
 	facet_t			*facet;
 	int				borders[4];
 	int				noAdjust[4];
@@ -1134,7 +1151,12 @@ Points is packed as concatenated rows.
 */
 struct patchCollide_s	*CM_GeneratePatchCollide( int width, int height, vec3_t *points ) {
 	patchCollide_t	*pf;
-	cGrid_t			grid;
+#ifdef IOQ3_MAP_PROBE
+	cGrid_t *grid = patchGrid;
+#else
+	cGrid_t gridStorage;
+	cGrid_t *grid = &gridStorage;
+#endif
 	int				i, j;
 
 	if ( width <= 2 || height <= 2 || !points ) {
@@ -1151,42 +1173,42 @@ struct patchCollide_s	*CM_GeneratePatchCollide( int width, int height, vec3_t *p
 	}
 
 	// build a grid
-	grid.width = width;
-	grid.height = height;
-	grid.wrapWidth = qfalse;
-	grid.wrapHeight = qfalse;
+	grid->width = width;
+	grid->height = height;
+	grid->wrapWidth = qfalse;
+	grid->wrapHeight = qfalse;
 	for ( i = 0 ; i < width ; i++ ) {
 		for ( j = 0 ; j < height ; j++ ) {
-			VectorCopy( points[j*width + i], grid.points[i][j] );
+			VectorCopy( points[j*width + i], grid->points[i][j] );
 		}
 	}
 
 	// subdivide the grid
-	CM_SetGridWrapWidth( &grid );
-	CM_SubdivideGridColumns( &grid );
-	CM_RemoveDegenerateColumns( &grid );
+	CM_SetGridWrapWidth( grid );
+	CM_SubdivideGridColumns( grid );
+	CM_RemoveDegenerateColumns( grid );
 
-	CM_TransposeGrid( &grid );
+	CM_TransposeGrid( grid );
 
-	CM_SetGridWrapWidth( &grid );
-	CM_SubdivideGridColumns( &grid );
-	CM_RemoveDegenerateColumns( &grid );
+	CM_SetGridWrapWidth( grid );
+	CM_SubdivideGridColumns( grid );
+	CM_RemoveDegenerateColumns( grid );
 
 	// we now have a grid of points exactly on the curve
 	// the approximate surface defined by these points will be
 	// collided against
 	pf = Hunk_Alloc( sizeof( *pf ), h_high );
 	ClearBounds( pf->bounds[0], pf->bounds[1] );
-	for ( i = 0 ; i < grid.width ; i++ ) {
-		for ( j = 0 ; j < grid.height ; j++ ) {
-			AddPointToBounds( grid.points[i][j], pf->bounds[0], pf->bounds[1] );
+	for ( i = 0 ; i < grid->width ; i++ ) {
+		for ( j = 0 ; j < grid->height ; j++ ) {
+			AddPointToBounds( grid->points[i][j], pf->bounds[0], pf->bounds[1] );
 		}
 	}
 
-	c_totalPatchBlocks += ( grid.width - 1 ) * ( grid.height - 1 );
+	c_totalPatchBlocks += ( grid->width - 1 ) * ( grid->height - 1 );
 
 	// generate a bsp tree for the surface
-	CM_PatchCollideFromGrid( &grid, pf );
+	CM_PatchCollideFromGrid( grid, pf );
 
 	// expand by one unit for epsilon purposes
 	pf->bounds[0][0] -= 1;

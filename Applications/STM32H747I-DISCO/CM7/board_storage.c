@@ -2,6 +2,9 @@
 
 #include "board_startup.h"
 #include "stm32h747i_discovery_sd.h"
+#include "stm32h747i_discovery_sdram.h"
+#include "loose_files.h"
+#include "map_probe.h"
 #include "ff_gen_drv.h"
 
 #define SD_INSTANCE 0U
@@ -24,6 +27,8 @@ volatile struct {
     UINT bytes_read;
     BYTE data[64];
 } board_smoke_sd;
+
+ioq3_map_probe_result_t board_smoke_map;
 
 static DSTATUS sd_status = STA_NOINIT;
 static uint32_t sd_sector_count;
@@ -121,7 +126,6 @@ void board_storage_probe(void)
         .SdmmcClockSelection = RCC_SDMMCCLKSOURCE_PLL
     };
     char drive[4];
-    char config_path[] = "0:/ioquake3/baseq3/default.cfg";
     FIL file;
 
     board_smoke_sd.stage = SD_PROBE_CLOCK;
@@ -138,11 +142,11 @@ void board_storage_probe(void)
     }
 
     board_smoke_sd.stage = SD_PROBE_MOUNT;
-    FRESULT status = f_mount(&sd_volume, drive, 1U);
+    const FRESULT mount_status = f_mount(&sd_volume, drive, 1U);
+    FRESULT status = mount_status;
     if (status == FR_OK) {
         board_smoke_sd.stage = SD_PROBE_OPEN;
-        config_path[0] = drive[0];
-        status = f_open(&file, config_path, FA_READ);
+        status = ioq3_fatfs_open(drive[0], "default.cfg", &file);
         if (status == FR_OK) {
             BYTE data[sizeof(board_smoke_sd.data)];
             UINT bytes_read = 0U;
@@ -160,12 +164,15 @@ void board_storage_probe(void)
         }
     }
 
-    f_mount(NULL, drive, 0U);
-    FATFS_UnLinkDriver(drive);
     board_smoke_sd.file_status = status;
     if (status == FR_OK) {
         board_smoke_sd.stage = SD_PROBE_DONE;
     }
+    if (mount_status == FR_OK) {
+        ioq3_map_probe(drive[0], (void *)SDRAM_DEVICE_ADDR, SDRAM_DEVICE_SIZE, &board_smoke_map);
+    }
+    f_mount(NULL, drive, 0U);
+    FATFS_UnLinkDriver(drive);
 }
 
 void SDMMC1_IRQHandler(void)

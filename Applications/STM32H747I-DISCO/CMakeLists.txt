@@ -56,7 +56,7 @@ function(add_core core cpu fpu)
             "${bsp}"
             "${BOARD_DIR}/CM7")
         target_compile_definitions(${target} PRIVATE USE_HAL_DRIVER USE_STM32H747I_DISCO)
-        target_link_libraries(${target} PRIVATE fatfs-static)
+        target_link_libraries(${target} PRIVATE ioq3-map-probe)
     endif()
     set(arch -mcpu=${cpu} -mthumb -mfpu=${fpu} -mfloat-abi=hard)
     target_compile_options(${target} PRIVATE ${arch}
