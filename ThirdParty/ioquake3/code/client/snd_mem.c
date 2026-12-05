@@ -227,7 +227,6 @@ of a forced fallback of a player specific sound
 qboolean S_LoadSound( sfx_t *sfx )
 {
 	byte	*data;
-	short	*samples;
 	snd_info_t	info;
 //	int		size;
 
@@ -256,8 +255,6 @@ qboolean S_LoadSound( sfx_t *sfx )
 		Com_DPrintf(S_COLOR_YELLOW "WARNING: %s is not a 22kHz audio file\n", sfx->soundName);
 	}
 
-	samples = Hunk_AllocateTempMemory(info.channels * info.samples * sizeof(short) * 2);
-
 	sfx->lastTimeUsed = Com_Milliseconds()+1;
 
 	// each of these compression schemes works just fine
@@ -267,10 +264,12 @@ qboolean S_LoadSound( sfx_t *sfx )
 	// sound in as needed
 
 	if( info.channels == 1 && sfx->soundCompressed == qtrue) {
+		short *samples = Hunk_AllocateTempMemory(info.samples * sizeof(short) * 2);
 		sfx->soundCompressionMethod = 1;
 		sfx->soundData = NULL;
 		sfx->soundLength = ResampleSfxRaw( samples, info.channels, info.rate, info.width, info.samples, data + info.dataofs );
 		S_AdpcmEncodeSound(sfx, samples);
+		Hunk_FreeTempMemory(samples);
 #if 0
 	} else if (info.channels == 1 && info.samples>(SND_CHUNK_SIZE*16) && info.width >1) {
 		sfx->soundCompressionMethod = 3;
@@ -291,7 +290,6 @@ qboolean S_LoadSound( sfx_t *sfx )
 
 	sfx->soundChannels = info.channels;
 	
-	Hunk_FreeTempMemory(samples);
 	Hunk_FreeTempMemory(data);
 
 	return qtrue;
