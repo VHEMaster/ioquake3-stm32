@@ -27,12 +27,10 @@ void CIN_SetExtents(int handle, int x, int y, int width, int height)
     (void)height;
 }
 
-/*
 void CL_PlayCinematic_f(void)
 {
     Com_Printf("Cinematics are disabled on STM32.\n");
 }
-*/
 
 void SCR_DrawCinematic(void) {}
 void SCR_RunCinematic(void) {}
