@@ -162,6 +162,7 @@ void board_console_write(const char *text, size_t length)
     __DSB();
 }
 
+#ifndef IOQ3_STM32_GAME
 ssize_t _write(int fd, const void *buffer, size_t length)
 {
     if (fd != STDOUT_FILENO && fd != STDERR_FILENO) {
@@ -172,3 +173,4 @@ ssize_t _write(int fd, const void *buffer, size_t length)
     board_console_write(buffer, length);
     return (ssize_t)length;
 }
+#endif

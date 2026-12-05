@@ -1,0 +1,70 @@
+set(SOURCE_DIR "${THIRD_PARTY}/ioquake3/code")
+set(CMAKE_MODULE_PATH "${THIRD_PARTY}/ioquake3/cmake" ${CMAKE_MODULE_PATH})
+set(IOQ3_STATIC_BASEQ3 ON)
+set(BUILD_TESTING OFF)
+set(BUILD_CLIENT ON)
+set(BUILD_RENDERER_GL1 ON)
+set(USE_INTERNAL_JPEG ON)
+set(JPEG_VERSION 9f)
+set(USE_INTERNAL_ZLIB ON)
+set(ZLIB_VERSION 1.3.1)
+
+include(shared_sources)
+include(client_sources)
+include(libraries/jpeg)
+include(libraries/zlib)
+include(renderer_gl1)
+include(basegame)
+include("${PROJECT_SOURCE_DIR}/Libraries/GameModules/StaticBaseq3.cmake")
+
+list(REMOVE_ITEM COMMON_SOURCES
+    "${SOURCE_DIR}/qcommon/net_ip.c"
+    "${static_vm_dir}/static_vm.c")
+list(REMOVE_ITEM CLIENT_SOURCES
+    "${SOURCE_DIR}/sdl/sdl_input.c"
+    "${SOURCE_DIR}/sdl/sdl_snd.c"
+    "${SOURCE_DIR}/client/libmumblelink.c"
+    "${SOURCE_DIR}/client/cl_cin.c")
+
+add_library(ioq3-engine STATIC
+    ${COMMON_SOURCES} ${CLIENT_SOURCES} ${SERVER_SOURCES} ${BOTLIB_SOURCES}
+    ${RENDERER_COMMON_SOURCES} ${RENDERER_GL1_SOURCES}
+    ${CLIENT_LIBRARY_SOURCES} ${RENDERER_LIBRARY_SOURCES}
+    "${game_module_dir}/static_vm.c"
+    "${SOURCE_DIR}/null/null_input.c"
+    "${BOARD_DIR}/CM7/game_cinematics.c"
+    "${BOARD_DIR}/CM7/game_net.c"
+    "${BOARD_DIR}/CM7/game_glimp.c")
+target_include_directories(ioq3-engine PRIVATE "${SOURCE_DIR}"
+    "${SOURCE_DIR}/thirdparty/SDL2-2.32.8/include"
+    ${CLIENT_INCLUDE_DIRS} ${RENDERER_INCLUDE_DIRS})
+target_compile_definitions(ioq3-engine PRIVATE
+    BOTLIB IOQ3_PLATFORM_STM32 IOQ3_STATIC_BASEQ3 IOQ3_LOOSE_FILES
+    USE_INTERNAL_SDL_HEADERS USE_INTERNAL_JPEG ${CLIENT_DEFINITIONS})
+target_link_libraries(ioq3-engine PRIVATE stm32-cm7-options swgl-portable)
+target_compile_options(ioq3-engine PRIVATE -Os -g3)
+
+foreach(module IN LISTS static_game_modules)
+    target_link_libraries(${module} PRIVATE stm32-cm7-options)
+    target_compile_options(${module} PRIVATE -Os -g3)
+endforeach()
+
+function(add_board_game target board_linker)
+    # Keep ST's startup, interrupt table and stack layout. Add SDRAM
+    # sections ahead of the catch-all .data/.bss rules.
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${board_linker}")
+    file(READ "${board_linker}" script)
+    string(REPLACE "MEMORY\n{" "MEMORY\n{\nVM_RAM (rw) : ORIGIN = 0xD0100000, LENGTH = 31M" script "${script}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${BOARD_DIR}/GameMemory.ld")
+    file(READ "${BOARD_DIR}/GameMemory.ld" sections)
+    string(REPLACE "  .data :" "${sections}\n  .data :" script "${script}")
+    file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/ioq3-game.ld" CONTENT "${script}" @ONLY)
+
+    target_sources(${target} PRIVATE
+        "${BOARD_DIR}/CM7/game_system.c"
+        "${BOARD_DIR}/CM7/game_files.c"
+        "${BOARD_DIR}/CM7/swgl_display.c")
+    target_compile_definitions(${target} PRIVATE IOQ3_STM32_GAME)
+    target_link_libraries(${target} PRIVATE ioq3-engine swgl-portable m)
+    link_static_baseq3(${target})
+endfunction()

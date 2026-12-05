@@ -9,7 +9,9 @@
 #include "board_startup.h"
 #include "stm32h747i_discovery.h"
 
-#ifdef IOQ3_STM32_SWGL_DEMO
+#if defined(IOQ3_STM32_GAME)
+void board_game_run(void);
+#elif defined(IOQ3_STM32_SWGL_DEMO)
 void board_swgl_demo(void);
 #endif
 
@@ -68,8 +70,10 @@ int main(void)
     board_console_init();
     puts("Hello World! This is ioquake3 project!");
 
+#ifndef IOQ3_STM32_GAME
     board_startup_stage = BOARD_STARTUP_INPUT;
     board_require(BSP_JOY_Init(JOY1, JOY_MODE_GPIO, JOY_ALL));
+#endif
 
     board_startup_stage = BOARD_STARTUP_STORAGE;
     board_storage_status = board_storage_mount();
@@ -80,7 +84,11 @@ int main(void)
     }
 
     board_startup_stage = BOARD_STARTUP_RUNNING;
-#ifdef IOQ3_STM32_SWGL_DEMO
+#if defined(IOQ3_STM32_GAME)
+    if (board_storage_status == FR_OK) {
+        board_game_run();
+    }
+#elif defined(IOQ3_STM32_SWGL_DEMO)
     board_swgl_demo();
 #endif
     for (;;) {

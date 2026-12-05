@@ -102,6 +102,16 @@
             }
         },
         {
+            "name": "stm32-game",
+            "displayName": "STM32H747I-DISCO ioquake3",
+            "inherits": "stm32-debug",
+            "binaryDir": "${sourceDir}/build/stm32-game",
+            "cacheVariables": {
+                "IOQ3_CORE": "CM7",
+                "IOQ3_STM32_GAME": "ON"
+            }
+        },
+        {
             "name": "stm32-swgl-demo",
             "displayName": "STM32H747I-DISCO swGL Triangle",
             "inherits": "stm32-cm7-debug",
@@ -158,6 +168,10 @@
         {
             "name": "stm32-cm7-debug",
             "configurePreset": "stm32-cm7-debug"
+        },
+        {
+            "name": "stm32-game",
+            "configurePreset": "stm32-game"
         },
         {
             "name": "stm32-swgl-demo",

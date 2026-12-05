@@ -24,11 +24,10 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "q_shared.h"
 #include "qcommon.h"
 #include <setjmp.h>
-#ifndef _WIN32
-#include <netinet/in.h>
-#include <sys/stat.h> // umask
-#else
+#if defined(_WIN32)
 #include <winsock.h>
+#elif !defined(IOQ3_PLATFORM_STM32)
+#include <sys/stat.h> // umask
 #endif
 
 int demo_protocols[] =
@@ -37,9 +36,14 @@ int demo_protocols[] =
 #define MAX_NUM_ARGVS	50
 
 #define MIN_DEDICATED_COMHUNKMEGS 1
-#define DEF_COMHUNKMEGS 	128
-#define MIN_COMHUNKMEGS		DEF_COMHUNKMEGS
-#define DEF_COMZONEMEGS		48
+#ifdef IOQ3_PLATFORM_STM32
+#define DEF_COMHUNKMEGS     16
+#define DEF_COMZONEMEGS     3
+#else
+#define DEF_COMHUNKMEGS     128
+#define DEF_COMZONEMEGS     48
+#endif
+#define MIN_COMHUNKMEGS     DEF_COMHUNKMEGS
 #define DEF_COMHUNKMEGS_S	XSTRING(DEF_COMHUNKMEGS)
 #define DEF_COMZONEMEGS_S	XSTRING(DEF_COMZONEMEGS)
 
@@ -2534,7 +2538,7 @@ static void Com_WriteCDKey( const char *filename, const char *ikey ) {
 	fileHandle_t	f;
 	char			fbuffer[MAX_OSPATH];
 	char			key[17];
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(IOQ3_PLATFORM_STM32)
 	mode_t			savedumask;
 #endif
 
@@ -2548,7 +2552,7 @@ static void Com_WriteCDKey( const char *filename, const char *ikey ) {
 		return;
 	}
 
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(IOQ3_PLATFORM_STM32)
 	savedumask = umask(0077);
 #endif
 	f = FS_BaseDir_FOpenFileWrite_HomeState( fbuffer );
@@ -2567,7 +2571,7 @@ static void Com_WriteCDKey( const char *filename, const char *ikey ) {
 
 	FS_FCloseFile( f );
 out:
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(IOQ3_PLATFORM_STM32)
 	umask(savedumask);
 #else
 	;

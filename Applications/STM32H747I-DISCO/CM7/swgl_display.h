@@ -1,0 +1,16 @@
+#ifndef SWGL_DISPLAY_H
+#define SWGL_DISPLAY_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+enum { BOARD_SWGL_WIDTH = 400, BOARD_SWGL_HEIGHT = 240 };
+
+void board_swgl_present(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

@@ -471,11 +471,13 @@ S_Init
 */
 void S_Init( void )
 {
+#ifndef IOQ3_PLATFORM_STM32
 	cvar_t		*cv;
 	qboolean	started = qfalse;
 
 	Com_Printf( "------ Initializing Sound ------\n" );
 
+#endif
 	s_volume = Cvar_Get( "s_volume", "0.8", CVAR_ARCHIVE );
 	s_musicVolume = Cvar_Get( "s_musicvolume", "0.25", CVAR_ARCHIVE );
 	s_muted = Cvar_Get("s_muted", "0", CVAR_ROM);
@@ -484,6 +486,7 @@ void S_Init( void )
 	s_muteWhenMinimized = Cvar_Get( "s_muteWhenMinimized", "0", CVAR_ARCHIVE );
 	s_muteWhenUnfocused = Cvar_Get( "s_muteWhenUnfocused", "0", CVAR_ARCHIVE );
 
+#ifndef IOQ3_PLATFORM_STM32
 	cv = Cvar_Get( "s_initsound", "1", 0 );
 	if( !cv->integer ) {
 		Com_Printf( "Sound disabled.\n" );
@@ -523,6 +526,9 @@ void S_Init( void )
 	}
 
 	Com_Printf( "--------------------------------\n");
+#else
+	Com_Printf( "Sound disabled on STM32.\n" );
+#endif
 }
 
 /*

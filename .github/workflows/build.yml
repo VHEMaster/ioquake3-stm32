@@ -148,3 +148,11 @@ jobs:
           name: stm32-swgl-triangle
           path: build/stm32-swgl-demo/ioq3-CM7.*
           if-no-files-found: error
+
+      - run: cmake --preset stm32-game
+      - run: cmake --build --preset stm32-game
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stm32-game
+          path: build/stm32-game/ioq3-CM7.*
+          if-no-files-found: error
