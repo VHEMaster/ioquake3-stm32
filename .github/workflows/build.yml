@@ -177,5 +177,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: stm32-game-qspi
-          path: build/stm32-game-qspi/ioq3-CM7.*
+          path: |
+            build/stm32-game-qspi/ioq3-CM7.*
+            build/stm32-game-qspi/ioq3-CM7-internal.hex
+            build/stm32-game-qspi/ioq3-CM7-qspi.bin
           if-no-files-found: error

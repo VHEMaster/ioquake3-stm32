@@ -195,7 +195,17 @@ cmake --preset stm32-game-qspi
 cmake --build --preset stm32-game-qspi
 ```
 
-In STM32CubeProgrammer, enable the `MT25TL01G_STM32H747I-DISCO` external loader and program `build/stm32-game-qspi/ioq3-CM7.hex`. The HEX contains the internal and QSPI addresses for the same build. See [ST UM3008](https://www.st.com/resource/en/user_manual/dm00871566-.pdf#page=7) for the loader selection. For a CubeIDE debug session after programming, use the matching ELF for symbols and disable image download. The board configures QSPI memory mapping before calling the engine.
+To program from CubeIDE, open the CM7 **STM32 C/C++ Application** debug configuration and select `build/stm32-game-qspi/ioq3-CM7.elf`. In **Debugger**, use **ST-LINK (ST-LINK GDB server)** over SWD with access port AP0 and add the `MT25TL01G_STM32H747I-DISCO.stldr` external loader. Keep **Enabled** checked and **Initialize** unchecked. In **Startup → Load Image and Symbols**, keep **Download** and **Load symbols** checked for the QSPI ELF. Start with a breakpoint at `main`. The firmware enables QSPI memory mapping before calling the engine. See [ST UM2609](https://www.st.com/resource/en/user_manual/um2609-stm32cubeide-user-guide-stmicroelectronics.pdf#page=161) for the external loader settings.
+
+For direct programming with STM32CubeProgrammer, connect over ST-LINK SWD and enable the same external loader. See [ST UM3008](https://www.st.com/resource/en/user_manual/dm00871566-.pdf#page=7) for loader selection. The build writes three programming files to `build/stm32-game-qspi`:
+
+| File | Flash address |
+| --- | --- |
+| `ioq3-CM7.hex` | Internal Flash and QSPI, addresses embedded |
+| `ioq3-CM7-internal.hex` | Internal Flash, addresses embedded |
+| `ioq3-CM7-qspi.bin` | QSPI, enter `0x90000000` as the start address |
+
+To verify QSPI independently, program `ioq3-CM7-qspi.bin` with **Verify programming** enabled and check that the first four bytes at `0x90000000` are `49 4F 51 33`. Then program `ioq3-CM7-internal.hex` from the same build and reset the board. Use sector erase. In CubeIDE, use the matching ELF for symbols and clear **Download** in the debug configuration's **Startup** tab when the board has already been programmed. The board configures QSPI memory mapping before calling the engine.
 
 ```powershell
 cmake --build --preset stm32-middleware
