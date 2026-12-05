@@ -53,8 +53,8 @@ void board_game_run(void)
     char command[] =
         "+set dedicated 0 +set sv_maxclients 1 +set bot_enable 0 "
         "+set r_vertexLight 1 +set r_dynamiclight 0 +set r_picmip 3 +set r_primitives 2 "
-        "+set cg_drawGun 1 +set com_introplayed 1 "
-        "+map pro-q3dm13";
+        "+set cg_drawGun 1 +set com_introplayed 1 +set cg_drawfps 1 "
+        "+map q3dm17";
 
     memcpy(__ioq3_data_start, __ioq3_data_load,
            (uintptr_t)__ioq3_data_end - (uintptr_t)__ioq3_data_start);
