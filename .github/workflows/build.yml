@@ -134,8 +134,10 @@ jobs:
           curl -fsSLO --retry 2 --connect-timeout 20 "$release/$package"
           curl -fsSLO --retry 2 --connect-timeout 20 "$release/$package.sha256asc"
           sha256sum --check "$package.sha256asc"
-          tar -xf "$package"
-          echo "$RUNNER_TEMP/${package%.tar.xz}/bin" >> "$GITHUB_PATH"
+          mkdir "$RUNNER_TEMP/arm-gnu-toolchain"
+          tar -xf "$package" -C "$RUNNER_TEMP/arm-gnu-toolchain" --strip-components=1
+          echo "$RUNNER_TEMP/arm-gnu-toolchain/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/arm-gnu-toolchain/bin/arm-none-eabi-gcc" --version
           python3 -m venv "$RUNNER_TEMP/stm32-tools"
           "$RUNNER_TEMP/stm32-tools/bin/pip" install --disable-pip-version-check ninja==1.11.1.4
           echo "$RUNNER_TEMP/stm32-tools/bin" >> "$GITHUB_PATH"
