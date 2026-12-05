@@ -135,7 +135,7 @@ namespace SWGL {
         auto numBinsX = m_drawSurface.getNumBuffersInX();
         auto numBinsY = m_drawSurface.getNumBuffersInY();
 
-        for (auto i = 0u, n = drawState->triangles.size(); i < n; i++) {
+        for (std::size_t i = 0, n = drawState->triangles.size(); i < n; i++) {
 
             auto &t = drawState->triangles[i];
 

@@ -1,4 +1,5 @@
 ﻿#include <cmath>
+#include <cstddef>
 #include "Context.h"
 #include "VertexPipeline.h"
 
@@ -37,7 +38,7 @@ namespace SWGL {
 
         case GL_LINE_LOOP:
             if (m_vertices.size() < 2U) { break; }
-            for (auto i = 0U, n = m_vertices.size() - 1; i <= n; i++) {
+            for (std::size_t i = 0, n = m_vertices.size() - 1; i <= n; i++) {
 
                 Vertex &v1 = m_vertices[i];
                 Vertex &v2 = i == n ? m_vertices[0] : m_vertices[i + 1];
@@ -48,7 +49,7 @@ namespace SWGL {
 
         case GL_LINE_STRIP:
             if (m_vertices.size() < 2U) { break; }
-            for (auto i = 0U, n = m_vertices.size() - 1; i < n; i++) {
+            for (std::size_t i = 0, n = m_vertices.size() - 1; i < n; i++) {
 
                 Vertex &v1 = m_vertices[i];
                 Vertex &v2 = m_vertices[i + 1];
@@ -59,7 +60,7 @@ namespace SWGL {
 
         case GL_LINES:
             if (m_vertices.size() < 2U) { break; }
-            for (auto i = 0U, n = m_vertices.size(); i < n; i += 2) {
+            for (std::size_t i = 0, n = m_vertices.size() - 1; i < n; i += 2) {
 
                 Vertex &v1 = m_vertices[i];
                 Vertex &v2 = m_vertices[i + 1];
@@ -70,7 +71,7 @@ namespace SWGL {
 
         case GL_TRIANGLES:
             if (m_vertices.size() < 3U) { break; }
-            for (auto i = 0U, n = m_vertices.size() - 2; i < n; i += 3) {
+            for (std::size_t i = 0, n = m_vertices.size() - 2; i < n; i += 3) {
 
                 Vertex &v1 = m_vertices[i];
                 Vertex &v2 = m_vertices[i + 1];
@@ -82,7 +83,7 @@ namespace SWGL {
 
         case GL_TRIANGLE_STRIP:
             if (m_vertices.size() < 3U) { break; }
-            for (auto i = 0U, n = m_vertices.size() - 2; i < n; i++) {
+            for (std::size_t i = 0, n = m_vertices.size() - 2; i < n; i++) {
 
                 Vertex &v1 = m_vertices[i];
                 Vertex &v2 = m_vertices[i + 1];
@@ -100,7 +101,7 @@ namespace SWGL {
         case GL_TRIANGLE_FAN:
         case GL_POLYGON:
             if (m_vertices.size() < 3U) { break; }
-            for (auto i = 1U, n = m_vertices.size() - 1; i < n; i++) {
+            for (std::size_t i = 1, n = m_vertices.size() - 1; i < n; i++) {
 
                 Vertex &v1 = m_vertices[0];
                 Vertex &v2 = m_vertices[i];
@@ -112,7 +113,7 @@ namespace SWGL {
 
         case GL_QUADS:
             if (m_vertices.size() < 4U) { break; }
-            for (auto i = 0U, n = m_vertices.size() - 3; i < n; i += 4) {
+            for (std::size_t i = 0, n = m_vertices.size() - 3; i < n; i += 4) {
 
                 Vertex &v1 = m_vertices[i];
                 Vertex &v2 = m_vertices[i + 1];
@@ -126,7 +127,7 @@ namespace SWGL {
 
         case GL_QUAD_STRIP:
             if (m_vertices.size() < 4U) { break; }
-            for (auto i = 0U, n = m_vertices.size() - 3; i < n; i += 2) {
+            for (std::size_t i = 0, n = m_vertices.size() - 3; i < n; i += 2) {
 
                 Vertex &v1 = m_vertices[i];
                 Vertex &v2 = m_vertices[i + 1];
