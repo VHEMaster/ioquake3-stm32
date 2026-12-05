@@ -24,15 +24,6 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include "cg_local.h"
 
-#define MAX_LOADING_PLAYER_ICONS	16
-#define MAX_LOADING_ITEM_ICONS		26
-
-static int			loadingPlayerIconCount;
-static int			loadingItemIconCount;
-static qhandle_t	loadingPlayerIcons[MAX_LOADING_PLAYER_ICONS];
-static qhandle_t	loadingItemIcons[MAX_LOADING_ITEM_ICONS];
-
-
 /*
 ===================
 CG_DrawLoadingIcons
@@ -42,19 +33,19 @@ static void CG_DrawLoadingIcons( void ) {
 	int		n;
 	int		x, y;
 
-	for( n = 0; n < loadingPlayerIconCount; n++ ) {
+	for( n = 0; n < cg.loadingPlayerIconCount; n++ ) {
 		x = 16 + n * 78;
 		y = 324-40;
-		CG_DrawPic( x, y, 64, 64, loadingPlayerIcons[n] );
+		CG_DrawPic( x, y, 64, 64, cg.loadingPlayerIcons[n] );
 	}
 
-	for( n = 0; n < loadingItemIconCount; n++ ) {
+	for( n = 0; n < cg.loadingItemIconCount; n++ ) {
 		y = 400-40;
 		if( n >= 13 ) {
 			y += 40;
 		}
 		x = 16 + n % 13 * 48;
-		CG_DrawPic( x, y, 32, 32, loadingItemIcons[n] );
+		CG_DrawPic( x, y, 32, 32, cg.loadingItemIcons[n] );
 	}
 }
 
@@ -81,8 +72,8 @@ void CG_LoadingItem( int itemNum ) {
 
 	item = &bg_itemlist[itemNum];
 	
-	if ( item->icon && loadingItemIconCount < MAX_LOADING_ITEM_ICONS ) {
-		loadingItemIcons[loadingItemIconCount++] = trap_R_RegisterShaderNoMip( item->icon );
+	if ( item->icon && cg.loadingItemIconCount < MAX_LOADING_ITEM_ICONS ) {
+		cg.loadingItemIcons[cg.loadingItemIconCount++] = trap_R_RegisterShaderNoMip( item->icon );
 	}
 
 	CG_LoadingString( item->pickup_name );
@@ -102,7 +93,7 @@ void CG_LoadingClient( int clientNum ) {
 
 	info = CG_ConfigString( CS_PLAYERS + clientNum );
 
-	if ( loadingPlayerIconCount < MAX_LOADING_PLAYER_ICONS ) {
+	if ( cg.loadingPlayerIconCount < MAX_LOADING_PLAYER_ICONS ) {
 		Q_strncpyz( model, Info_ValueForKey( info, "model" ), sizeof( model ) );
 		skin = strrchr( model, '/' );
 		if ( skin ) {
@@ -113,17 +104,17 @@ void CG_LoadingClient( int clientNum ) {
 
 		Com_sprintf( iconName, MAX_QPATH, "models/players/%s/icon_%s.tga", model, skin );
 		
-		loadingPlayerIcons[loadingPlayerIconCount] = trap_R_RegisterShaderNoMip( iconName );
-		if ( !loadingPlayerIcons[loadingPlayerIconCount] ) {
+		cg.loadingPlayerIcons[cg.loadingPlayerIconCount] = trap_R_RegisterShaderNoMip( iconName );
+		if ( !cg.loadingPlayerIcons[cg.loadingPlayerIconCount] ) {
 			Com_sprintf( iconName, MAX_QPATH, "models/players/characters/%s/icon_%s.tga", model, skin );
-			loadingPlayerIcons[loadingPlayerIconCount] = trap_R_RegisterShaderNoMip( iconName );
+			cg.loadingPlayerIcons[cg.loadingPlayerIconCount] = trap_R_RegisterShaderNoMip( iconName );
 		}
-		if ( !loadingPlayerIcons[loadingPlayerIconCount] ) {
+		if ( !cg.loadingPlayerIcons[cg.loadingPlayerIconCount] ) {
 			Com_sprintf( iconName, MAX_QPATH, "models/players/%s/icon_%s.tga", DEFAULT_MODEL, "default" );
-			loadingPlayerIcons[loadingPlayerIconCount] = trap_R_RegisterShaderNoMip( iconName );
+			cg.loadingPlayerIcons[cg.loadingPlayerIconCount] = trap_R_RegisterShaderNoMip( iconName );
 		}
-		if ( loadingPlayerIcons[loadingPlayerIconCount] ) {
-			loadingPlayerIconCount++;
+		if ( cg.loadingPlayerIcons[cg.loadingPlayerIconCount] ) {
+			cg.loadingPlayerIconCount++;
 		}
 	}
 

@@ -448,6 +448,9 @@ typedef struct {
 
 #define MAX_PREDICTED_EVENTS	16
  
+#define MAX_LOADING_PLAYER_ICONS	16
+#define MAX_LOADING_ITEM_ICONS		26
+
 typedef struct {
 	int			clientFrame;		// incremented each frame
 
@@ -527,6 +530,10 @@ typedef struct {
 
 	// information screen text during loading
 	char		infoScreenText[MAX_STRING_CHARS];
+	int			loadingPlayerIconCount;
+	int			loadingItemIconCount;
+	qhandle_t	loadingPlayerIcons[MAX_LOADING_PLAYER_ICONS];
+	qhandle_t	loadingItemIcons[MAX_LOADING_ITEM_ICONS];
 
 	// scoreboard
 	int			scoresRequestTime;
