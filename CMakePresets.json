@@ -1,0 +1,118 @@
+{
+    "version": 6,
+    "cmakeMinimumRequired": {
+        "major": 3,
+        "minor": 25,
+        "patch": 0
+    },
+    "configurePresets": [
+        {
+            "name": "base",
+            "hidden": true,
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build/${presetName}",
+            "cacheVariables": {
+                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+            }
+        },
+        {
+            "name": "host",
+            "hidden": true,
+            "inherits": "base",
+            "cacheVariables": {
+                "IOQ3_PLATFORM": "host",
+                "BUILD_TESTING": "ON"
+            }
+        },
+        {
+            "name": "stm32",
+            "hidden": true,
+            "inherits": "base",
+            "toolchainFile": "${sourceDir}/cmake/arm-none-eabi.cmake",
+            "cacheVariables": {
+                "IOQ3_PLATFORM": "stm32",
+                "IOQ3_CORE": "both"
+            }
+        },
+        {
+            "name": "host-debug",
+            "displayName": "Desktop Debug",
+            "inherits": "host",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug"
+            }
+        },
+        {
+            "name": "host-release",
+            "displayName": "Desktop Release",
+            "inherits": "host",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release"
+            }
+        },
+        {
+            "name": "stm32-debug",
+            "displayName": "STM32H747I-DISCO Debug",
+            "inherits": "stm32",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug"
+            }
+        },
+        {
+            "name": "stm32-release",
+            "displayName": "STM32H747I-DISCO Release",
+            "inherits": "stm32",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release"
+            }
+        }
+    ],
+    "buildPresets": [
+        {
+            "name": "host-debug",
+            "configurePreset": "host-debug"
+        },
+        {
+            "name": "host-release",
+            "configurePreset": "host-release"
+        },
+        {
+            "name": "stm32-debug",
+            "configurePreset": "stm32-debug"
+        },
+        {
+            "name": "stm32-release",
+            "configurePreset": "stm32-release"
+        },
+        {
+            "name": "host-game-modules",
+            "configurePreset": "host-debug",
+            "targets": [
+                "game-modules"
+            ]
+        },
+        {
+            "name": "host-swgl",
+            "configurePreset": "host-debug",
+            "targets": [
+                "swgl-reference"
+            ]
+        },
+        {
+            "name": "stm32-middleware",
+            "configurePreset": "stm32-debug",
+            "targets": [
+                "stm32-middleware"
+            ]
+        }
+    ],
+    "testPresets": [
+        {
+            "name": "host-debug",
+            "configurePreset": "host-debug",
+            "output": {
+                "outputOnFailure": true
+            }
+        }
+    ]
+}

@@ -1,0 +1,164 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Configure host debug",
+            "type": "process",
+            "command": "cmake",
+            "args": [
+                "--preset",
+                "host-debug"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Build host debug",
+            "type": "process",
+            "command": "cmake",
+            "args": [
+                "--build",
+                "--preset",
+                "host-debug"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "dependsOn": "Configure host debug",
+            "problemMatcher": [
+                "$msCompile",
+                "$gcc"
+            ],
+            "group": "build"
+        },
+        {
+            "label": "Configure STM32 debug",
+            "type": "process",
+            "command": "cmake",
+            "args": [
+                "--preset",
+                "stm32-debug"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Build STM32 debug",
+            "type": "process",
+            "command": "cmake",
+            "args": [
+                "--build",
+                "--preset",
+                "stm32-debug"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "dependsOn": "Configure STM32 debug",
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "group": "build"
+        },
+        {
+            "label": "Build game archives",
+            "type": "process",
+            "command": "cmake",
+            "args": [
+                "--build",
+                "--preset",
+                "host-game-modules"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "dependsOn": "Configure host debug",
+            "problemMatcher": [
+                "$msCompile",
+                "$gcc"
+            ],
+            "group": "build"
+        },
+        {
+            "label": "Build swGL reference",
+            "type": "process",
+            "command": "cmake",
+            "args": [
+                "--build",
+                "--preset",
+                "host-swgl"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "dependsOn": "Configure host debug",
+            "problemMatcher": [
+                "$msCompile"
+            ],
+            "group": "build"
+        },
+        {
+            "label": "Build STM32 middleware",
+            "type": "process",
+            "command": "cmake",
+            "args": [
+                "--build",
+                "--preset",
+                "stm32-middleware"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "dependsOn": "Configure STM32 debug",
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "group": "build"
+        },
+        {
+            "label": "Test host",
+            "type": "process",
+            "command": "ctest",
+            "args": [
+                "--preset",
+                "host-debug"
+            ],
+            "dependsOn": "Build host debug",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Prepare desktop assets",
+            "type": "process",
+            "command": "powershell",
+            "args": [
+                "-NoProfile",
+                "-File",
+                "${workspaceFolder}/Scripts/Prepare-Assets.ps1",
+                "-Destination",
+                "${workspaceFolder}/build/host-debug/desktop/Debug"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "Flash both STM32 cores",
+            "type": "process",
+            "command": "powershell",
+            "args": [
+                "-NoProfile",
+                "-File",
+                "${workspaceFolder}/Scripts/Flash-Stm32.ps1",
+                "-Core",
+                "both"
+            ],
+            "dependsOn": "Build STM32 debug",
+            "problemMatcher": []
+        }
+    ]
+}

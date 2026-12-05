@@ -1,0 +1,13 @@
+{
+    "cmake.useCMakePresets": "always",
+    "cmake.configureOnOpen": false,
+    "C_Cpp.default.configurationProvider": "ms-vscode.cmake-tools",
+    "files.exclude": {
+        "**/.git": true,
+        "build": true
+    },
+    "search.exclude": {
+        "build": true,
+        "datapack": true
+    }
+}
