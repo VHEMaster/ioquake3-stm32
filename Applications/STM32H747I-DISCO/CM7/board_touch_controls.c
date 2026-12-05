@@ -59,12 +59,16 @@ bool board_touch_controls_sample(board_touch_controls_t *controls,
         const uint8_t *record = &report[1U + i * BOARD_TOUCH_CONTACT_BYTES];
         const uint8_t id = record[2] >> 4;
         const unsigned event = record[0] >> 6;
-        const unsigned x = ((record[0] & 0x0fU) << 8) | record[1];
-        const unsigned y = ((record[2] & 0x0fU) << 8) | record[3];
+        const unsigned raw_x = ((record[0] & 0x0fU) << 8) | record[1];
+        const unsigned raw_y = ((record[2] & 0x0fU) << 8) | record[3];
+        /* The H747I-DISCO landscape panel uses TS_SWAP_XY | TS_SWAP_Y. */
         if ((event == 0U || event == 2U) && id != 0x0fU &&
-            x < BOARD_TOUCH_WIDTH && y < BOARD_TOUCH_HEIGHT &&
+            raw_x < BOARD_TOUCH_HEIGHT && raw_y < BOARD_TOUCH_WIDTH &&
             (count == 0U || id != ids[0])) {
-            points[count] = (board_touch_point_t){ (int16_t)x, (int16_t)y };
+            points[count] = (board_touch_point_t){
+                (int16_t)raw_y,
+                (int16_t)(BOARD_TOUCH_HEIGHT - 1U - raw_x)
+            };
             ids[count++] = id;
         }
     }

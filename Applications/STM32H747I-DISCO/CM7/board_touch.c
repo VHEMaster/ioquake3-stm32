@@ -16,6 +16,17 @@ static uint32_t next_poll, last_report, transfer_started;
 static board_touch_controls_t controls;
 
 volatile int32_t board_touch_status;
+volatile struct {
+    uint16_t address;
+    uint8_t chip_id;
+    uint8_t contacts;
+    uint16_t raw_x, raw_y;
+    uint32_t reports;
+    uint32_t start_failures;
+    int32_t start_status;
+    uint32_t errors;
+    uint32_t hal_error;
+} board_touch_debug;
 
 bool board_touch_init(void)
 {
@@ -27,10 +38,16 @@ bool board_touch_init(void)
     }
     for (size_t i = 0; i < sizeof(addresses) / sizeof(addresses[0]); ++i) {
         uint8_t id;
-        if (BSP_I2C4_ReadReg(addresses[i], FT6X06_CHIP_ID_REG, &id, 1U) == BSP_ERROR_NONE &&
-            id == FT6X06_ID) {
-            device_address = addresses[i];
-            break;
+        if (BSP_I2C4_ReadReg(addresses[i], FT6X06_CHIP_ID_REG, &id, 1U) == BSP_ERROR_NONE) {
+            board_touch_debug.address = addresses[i];
+            board_touch_debug.chip_id = id;
+            if (id == FT6X06_ID) {
+                device_address = addresses[i];
+                board_touch_debug.hal_error = HAL_I2C_ERROR_NONE;
+                break;
+            }
+        } else {
+            board_touch_debug.hal_error = HAL_I2C_GetError(&hbus_i2c4);
         }
     }
     if (device_address == 0U) {
@@ -53,6 +70,12 @@ void board_touch_tick(void)
     }
     const uint32_t now = HAL_GetTick();
     if (transfer == TOUCH_RECEIVED) {
+        ++board_touch_debug.reports;
+        board_touch_debug.contacts = report[0] & 0x0fU;
+        if (board_touch_debug.contacts != 0U) {
+            board_touch_debug.raw_x = ((report[1] & 0x0fU) << 8) | report[2];
+            board_touch_debug.raw_y = ((report[3] & 0x0fU) << 8) | report[4];
+        }
         if (enabled && !bus_suspended && board_touch_controls_sample(&controls, report)) {
             last_report = now;
         }
@@ -63,6 +86,7 @@ void board_touch_tick(void)
         __disable_irq();
         if (transfer == TOUCH_READING) {
             transfer = TOUCH_ABORTING;
+            ++board_touch_debug.errors;
             if (HAL_I2C_Master_Abort_IT(&hbus_i2c4, device_address) != HAL_OK) {
                 transfer = TOUCH_IDLE;
             }
@@ -79,8 +103,12 @@ void board_touch_tick(void)
         next_poll = now + TOUCH_POLL_MS;
         transfer_started = now;
         transfer = TOUCH_READING;
-        if (HAL_I2C_Mem_Read_IT(&hbus_i2c4, device_address, FT6X06_TD_STAT_REG,
-                                I2C_MEMADD_SIZE_8BIT, report, sizeof(report)) != HAL_OK) {
+        const HAL_StatusTypeDef status =
+            HAL_I2C_Mem_Read_IT(&hbus_i2c4, device_address, FT6X06_TD_STAT_REG,
+                                I2C_MEMADD_SIZE_8BIT, report, sizeof(report));
+        if (status != HAL_OK) {
+            board_touch_debug.start_status = status;
+            ++board_touch_debug.start_failures;
             transfer = TOUCH_IDLE;
         }
     }
@@ -152,7 +180,9 @@ void HAL_I2C_MemRxCpltCallback(I2C_HandleTypeDef *i2c)
 
 void HAL_I2C_ErrorCallback(I2C_HandleTypeDef *i2c)
 {
-    if (i2c == &hbus_i2c4) {
+    if (i2c == &hbus_i2c4 && transfer != TOUCH_IDLE) {
+        ++board_touch_debug.errors;
+        board_touch_debug.hal_error = HAL_I2C_GetError(i2c);
         transfer = TOUCH_IDLE;
     }
 }

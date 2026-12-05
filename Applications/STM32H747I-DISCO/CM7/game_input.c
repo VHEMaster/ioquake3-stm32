@@ -2,10 +2,19 @@
 #include "client/client.h"
 
 #define TOUCH_FIRE_KEY K_JOY31
+#define TOUCH_JUMP_TAP_MS 64
 
 static bool touch_available;
+static bool overlay_attempted;
 static bool was_active;
-static bool fire_down, fire_pending, jump_pending;
+static struct {
+    int key;
+    bool down;
+    bool pending;
+} actions[] = {
+    [0] = { .key = TOUCH_FIRE_KEY },
+    [1] = { .key = K_SPACE }
+};
 
 void IN_Init(void *window)
 {
@@ -19,8 +28,8 @@ void IN_Init(void *window)
         if (!Key_GetBinding(TOUCH_FIRE_KEY)) {
             Key_SetBinding(TOUCH_FIRE_KEY, "+attack");
         }
-        if (!board_touch_overlay_init()) {
-            Com_Printf("Touch controls overlay could not be initialized.\n");
+        if (!Key_GetBinding(K_SPACE)) {
+            Key_SetBinding(K_SPACE, "+moveup");
         }
     }
 }
@@ -42,27 +51,39 @@ void IN_Frame(void)
         return;
     }
     const bool active = clc.state == CA_ACTIVE && !clc.demoplaying && Key_GetCatcher() == 0;
+    if (active && !overlay_attempted) {
+        overlay_attempted = true;
+        if (!board_touch_overlay_init()) {
+            Com_Printf("Touch controls overlay could not be initialized.\n");
+        }
+    }
+
     const board_touch_input_t input = board_touch_read(active);
-    fire_pending = active && (fire_pending || input.fire);
-    jump_pending = active && (jump_pending || input.jump);
     if (active || was_active) {
         const int now = Sys_Milliseconds();
         const int axes[] = { input.move_x, input.move_y, input.look_x, input.look_y };
+        const bool pressed[] = { input.fire, input.jump };
         bool queued = true;
         for (unsigned axis = 0; axis < ARRAY_LEN(axes); ++axis) {
             queued &= Com_QueueEvent(now, SE_JOYSTICK_AXIS, axis, axes[axis], 0, NULL);
         }
-        if (Com_QueueEvent(now, SE_JOYSTICK_AXIS, ARRAY_LEN(axes), jump_pending ? 127 : 0, 0, NULL)) {
-            jump_pending = false;
-        } else {
-            queued = false;
+        for (unsigned i = 0; i < ARRAY_LEN(actions); ++i) {
+            actions[i].pending = active && (actions[i].pending || pressed[i]);
+            const bool down = actions[i].pending;
+            int time = now;
+            if (actions[i].key == K_SPACE && down && !(input.held & (1U << BOARD_TOUCH_JUMP))) {
+                /* A tap released between frames still needs a usable +moveup duration. */
+                time = now > TOUCH_JUMP_TAP_MS ? now - TOUCH_JUMP_TAP_MS : 1;
+            }
+            if (down == actions[i].down ||
+                Com_QueueEvent(time, SE_KEY, actions[i].key, down, 0, NULL)) {
+                actions[i].down = down;
+                actions[i].pending = false;
+            } else {
+                queued = false;
+            }
         }
-        if (fire_pending == fire_down ||
-            Com_QueueEvent(now, SE_KEY, TOUCH_FIRE_KEY, fire_pending, 0, NULL)) {
-            fire_down = fire_pending;
-            fire_pending = false;
-        }
-        was_active = active || !queued || fire_down;
+        was_active = active || !queued;
     }
     board_touch_overlay_update(active, input.held);
 }

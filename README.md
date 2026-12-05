@@ -220,7 +220,7 @@ An initialization code of `-2` means the LAN8742A did not respond with its expec
 
 The overlay appears during a match. Touch and drag on the lower left to move
 and on the lower right to aim. The right-hand crosshair button fires and the
-arrow jumps. Keep the right thumb down on either action button and drag it to
+arrow sends Space (normally bound to `+moveup`). Keep the right thumb down on either action button and drag it to
 aim while the left thumb moves. The FT6x06 tracks two simultaneous contacts.
 Use the board joystick in menus.
 
@@ -230,7 +230,9 @@ The four stick axes use ioquake3's joystick input. Adjust aim with the normal
 `+attack` when that key has no binding. The alpha overlay uses the second LTDC
 layer and occupies 147,200 bytes of the existing non-cacheable LCD reservation.
 In CubeIDE, `board_touch_status == 1` means the controller responded with its
-expected ID. `board_touch_overlay_errors` counts failed overlay redraws.
+expected ID. `board_touch_debug` reports the I2C address, chip ID, received
+reports, raw coordinates and transfer errors. `board_touch_overlay_errors`
+counts failed overlay redraws.
 
 ### CM7 headphone audio
 

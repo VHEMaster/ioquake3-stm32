@@ -16,7 +16,6 @@
 #define CONSOLE_DMA_TIMEOUT_MS 20U
 
 static bool console_active;
-static bool console_dma_ready;
 static bool console_line_started;
 static uint32_t cursor_column;
 static uint32_t cursor_row;
@@ -51,7 +50,8 @@ static void console_scroll(uint32_t rows)
     uint32_t row = 0U;
 
     __DSB();
-    if (console_dma_ready) {
+    /* The touch overlay also configures DMA2D between console writes. */
+    if (console_dma_init()) {
         // Copy one text row at a time so each DMA source and destination are disjoint.
         for (; row < rows; row++) {
             const uint32_t y = CONSOLE_MARGIN + row * height;
@@ -65,7 +65,6 @@ static void console_scroll(uint32_t rows)
                     __HAL_RCC_DMA2D_FORCE_RESET();
                     __HAL_RCC_DMA2D_RELEASE_RESET();
                 }
-                console_dma_ready = false;
                 break;
             }
         }
@@ -123,7 +122,6 @@ void board_console_init(void)
     cursor_column = 0U;
     cursor_row = 0U;
     console_line_started = false;
-    console_dma_ready = console_dma_init();
 
     setvbuf(stdout, NULL, _IONBF, 0);
     setvbuf(stderr, NULL, _IONBF, 0);
