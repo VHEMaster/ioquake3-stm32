@@ -188,6 +188,12 @@ int32_t board_memory_init(void)
     board_memory_region(QSPI_MPU_REGION, QSPI_BASE_ADDRESS, MPU_REGION_SIZE_128MB,
                         MPU_REGION_NO_ACCESS, MPU_INSTRUCTION_ACCESS_DISABLE,
                         BOARD_MEMORY_NON_CACHEABLE);
+#ifdef IOQ3_STM32_GAME
+    /* Match ETH_DMA_RAM in Game.cmake. The Ethernet DMA cannot access DTCM. */
+    board_memory_region(MPU_REGION_NUMBER4, 0x30000000U, MPU_REGION_SIZE_32KB,
+                        MPU_REGION_FULL_ACCESS, MPU_INSTRUCTION_ACCESS_DISABLE,
+                        BOARD_MEMORY_NON_CACHEABLE);
+#endif
     HAL_MPU_Enable(MPU_PRIVILEGED_DEFAULT);
 
 #ifdef IOQ3_BOARD_SMOKE

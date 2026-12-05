@@ -1,3 +1,9 @@
+  .eth_dma (NOLOAD) : ALIGN(32)
+  {
+    *(.eth_dma)
+    . = ALIGN(32);
+  } >ETH_DMA_RAM
+
   INCLUDE static-baseq3-vm-data.ld
   .ioq3_data : ALIGN(32)
   {

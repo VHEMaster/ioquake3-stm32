@@ -69,6 +69,7 @@ function(add_board_game target board_linker)
         script "${script}")
     string(REPLACE "MEMORY\n{" "MEMORY\n{\nSTACK_RAM (rw) : ORIGIN = 0x24000000, LENGTH = 512K" script "${script}")
     string(REPLACE "MEMORY\n{" "MEMORY\n{\nVM_RAM (rw) : ORIGIN = 0xD0100000, LENGTH = 31M" script "${script}")
+    string(REPLACE "MEMORY\n{" "MEMORY\n{\nETH_DMA_RAM (rw) : ORIGIN = 0x30000000, LENGTH = 32K" script "${script}")
     if(IOQ3_STM32_GAME_XIP)
         set(game_flash "GAME_FLASH (rx) : ORIGIN = 0x90000000, LENGTH = 8M")
         set(code_layout "${BOARD_DIR}/GameXipCode.ld")
@@ -88,6 +89,9 @@ function(add_board_game target board_linker)
 
     target_sources(${target} PRIVATE
         "${BOARD_DIR}/CM7/board_audio.c"
+        "${BOARD_DIR}/CM7/board_network.c"
+        "${hal}/Src/stm32h7xx_hal_eth.c"
+        "${bsp}/../Components/lan8742/lan8742.c"
         "${BOARD_DIR}/CM7/board_buttons.c"
         "${hal}/Src/stm32h7xx_hal_sai.c"
         "${hal}/Src/stm32h7xx_hal_sai_ex.c"
@@ -95,13 +99,15 @@ function(add_board_game target board_linker)
         "${bsp}/../Components/wm8994/wm8994_reg.c"
         "${BOARD_DIR}/CM7/game_system.c"
         "${BOARD_DIR}/CM7/game_files.c")
-    target_include_directories(${target} PRIVATE "${bsp}/../Components/wm8994")
+    target_include_directories(${target} PRIVATE
+        "${bsp}/../Components/wm8994"
+        "${bsp}/../Components/lan8742")
     target_compile_definitions(${target} PRIVATE IOQ3_STM32_GAME)
     if(NOT IOQ3_STM32_AUDIO_BUFFER_MS STREQUAL "")
         target_compile_definitions(${target} PRIVATE IOQ3_STM32_AUDIO_BUFFER_MS=${IOQ3_STM32_AUDIO_BUFFER_MS})
     endif()
     # Console formatting, cvars and map data use floating-point stdio.
     target_link_options(${target} PRIVATE "LINKER:-u,_printf_float" "LINKER:-u,_scanf_float")
-    target_link_libraries(${target} PRIVATE ioq3-engine swgl-portable m)
+    target_link_libraries(${target} PRIVATE ioq3-engine swgl-portable lwip-static m)
     link_static_baseq3(${target})
 endfunction()

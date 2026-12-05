@@ -59,6 +59,12 @@
 #endif
 
 #ifdef IOQ3_STM32_GAME
+#define HAL_ETH_MODULE_ENABLED
+#define USE_HAL_ETH_REGISTER_CALLBACKS 0U
+#define ETH_RX_DESC_CNT 16U
+#define ETH_TX_DESC_CNT 4U
+#include "stm32h7xx_hal_eth.h"
+
 #include "board_audio_config.h"
 #if IOQ3_STM32_AUDIO_ENABLED
 #define HAL_SAI_MODULE_ENABLED
