@@ -3,6 +3,7 @@
 
 #define TOUCH_FIRE_KEY K_JOY31
 #define TOUCH_JUMP_TAP_MS 64
+#define TOUCH_AIM_SCALE 2
 
 static bool touch_available;
 static bool overlay_attempted;
@@ -69,8 +70,8 @@ void IN_Frame(void)
         for (unsigned axis = 0; axis < ARRAY_LEN(axes); ++axis) {
             queued &= Com_QueueEvent(now, SE_JOYSTICK_AXIS, axis, axes[axis], 0, NULL);
         }
-        mouse_dx = active ? ClampShort(mouse_dx + input.look_dx) : 0;
-        mouse_dy = active ? ClampShort(mouse_dy + input.look_dy) : 0;
+        mouse_dx = active ? ClampShort(mouse_dx + TOUCH_AIM_SCALE * input.look_dx) : 0;
+        mouse_dy = active ? ClampShort(mouse_dy + TOUCH_AIM_SCALE * input.look_dy) : 0;
         if ((mouse_dx != 0 || mouse_dy != 0) &&
             Com_QueueEvent(now, SE_MOUSE, mouse_dx, mouse_dy, 0, NULL)) {
             mouse_dx = mouse_dy = 0;
