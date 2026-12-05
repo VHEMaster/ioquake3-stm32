@@ -78,7 +78,9 @@ Select **Desktop baseq3 (Debug)** or **Desktop missionpack (Debug)** in VS Code 
 
 ### Desktop static baseq3
 
-Select **Desktop static baseq3 Debug** in CMake Tools or run:
+In VS Code, run **Prepare static baseq3 assets** from Tasks if the static build directory needs game data, then choose **Desktop static baseq3 (Debug)** in Run and Debug and press F5. The launch task configures and builds `host-static-debug` before starting the executable.
+
+For a terminal build and test, run:
 
 ```powershell
 cmake --preset host-static-debug

@@ -2,6 +2,23 @@
     "version": "0.2.0",
     "configurations": [
         {
+            "name": "Desktop static baseq3 (Debug)",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/host-static-debug/desktop/Debug/ioquake3.exe",
+            "cwd": "${workspaceFolder}/build/host-static-debug/desktop/Debug",
+            "args": [
+                "+set",
+                "fs_basepath",
+                "${workspaceFolder}/build/host-static-debug/desktop/Debug",
+                "+set",
+                "fs_homepath",
+                "${workspaceFolder}/build/host-static-debug/desktop/Debug/appdata"
+            ],
+            "preLaunchTask": "Build host static debug",
+            "console": "integratedTerminal"
+        },
+        {
             "name": "Desktop baseq3 (Debug)",
             "type": "cppvsdbg",
             "request": "launch",

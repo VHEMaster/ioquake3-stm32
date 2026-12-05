@@ -34,6 +34,38 @@
             "group": "build"
         },
         {
+            "label": "Configure host static debug",
+            "type": "process",
+            "command": "cmake",
+            "args": [
+                "--preset",
+                "host-static-debug"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Build host static debug",
+            "type": "process",
+            "command": "cmake",
+            "args": [
+                "--build",
+                "--preset",
+                "host-static-debug"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "dependsOn": "Configure host static debug",
+            "problemMatcher": [
+                "$msCompile",
+                "$gcc"
+            ],
+            "group": "build"
+        },
+        {
             "label": "Configure STM32 debug",
             "type": "process",
             "command": "cmake",
@@ -145,6 +177,23 @@
                 "${workspaceFolder}/build/host-debug/desktop/Debug"
             ],
             "problemMatcher": []
+        },
+        {
+            "label": "Prepare static baseq3 assets",
+            "type": "process",
+            "command": "powershell",
+            "args": [
+                "-NoProfile",
+                "-File",
+                "${workspaceFolder}/Scripts/Prepare-Assets.ps1",
+                "-BaseOnly",
+                "-Destination",
+                "${workspaceFolder}/build/host-static-debug/desktop/Debug"
+            ],
+            "problemMatcher": [],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            }
         },
         {
             "label": "Flash both STM32 cores",
