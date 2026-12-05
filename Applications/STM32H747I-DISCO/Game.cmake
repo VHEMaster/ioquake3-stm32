@@ -33,11 +33,6 @@ add_library(ioq3-engine STATIC
     "${SOURCE_DIR}/null/null_input.c"
     "${BOARD_DIR}/CM7/game_net.c"
     "${BOARD_DIR}/CM7/game_glimp.c")
-option(IOQ3_STM32_HARDWARE_JPEG "Decode compatible JPEG images using JPEG and DMA2D" ON)
-if(IOQ3_STM32_HARDWARE_JPEG)
-    target_compile_definitions(ioq3-engine PRIVATE IOQ3_STM32_HARDWARE_JPEG)
-    target_include_directories(ioq3-engine PRIVATE "${BOARD_DIR}/CM7")
-endif()
 target_include_directories(ioq3-engine PRIVATE "${SOURCE_DIR}"
     "${SOURCE_DIR}/thirdparty/SDL2-2.32.8/include"
     ${CLIENT_INCLUDE_DIRS} ${RENDERER_INCLUDE_DIRS})
@@ -92,12 +87,6 @@ function(add_board_game target board_linker)
         "${BOARD_DIR}/CM7/game_system.c"
         "${BOARD_DIR}/CM7/game_files.c")
     target_compile_definitions(${target} PRIVATE IOQ3_STM32_GAME)
-    if(IOQ3_STM32_HARDWARE_JPEG)
-        target_compile_definitions(${target} PRIVATE IOQ3_STM32_HARDWARE_JPEG)
-        target_sources(${target} PRIVATE
-            "${BOARD_DIR}/CM7/board_jpeg.c"
-            "${THIRD_PARTY}/STM32CubeH7/Drivers/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_jpeg.c")
-    endif()
     # Console formatting, cvars and map data use floating-point stdio.
     target_link_options(${target} PRIVATE "LINKER:-u,_printf_float" "LINKER:-u,_scanf_float")
     target_link_libraries(${target} PRIVATE ioq3-engine swgl-portable m)

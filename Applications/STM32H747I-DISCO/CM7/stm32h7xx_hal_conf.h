@@ -58,12 +58,6 @@
 #include "stm32h7xx_hal_ltdc.h"
 #endif
 
-#ifdef IOQ3_STM32_HARDWARE_JPEG
-#define HAL_JPEG_MODULE_ENABLED
-#define USE_HAL_JPEG_REGISTER_CALLBACKS 0U
-#include "stm32h7xx_hal_jpeg.h"
-#endif
-
 #define assert_param(expr) ((void)0U)
 
 #endif

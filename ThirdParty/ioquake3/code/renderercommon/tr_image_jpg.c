@@ -38,10 +38,6 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include <jpeglib.h>
 
-#ifdef IOQ3_STM32_HARDWARE_JPEG
-#include "board_jpeg.h"
-#endif
-
 #ifndef USE_INTERNAL_JPEG
 #  if JPEG_LIB_VERSION < 80 && !defined(MEM_SRCDST_SUPPORTED)
 #    error Need system libjpeg >= 80 or jpeg_mem_ support
@@ -160,28 +156,6 @@ void R_LoadJPG(const char *filename, unsigned char **pic, int *width, int *heigh
   /* Step 3: read file parameters with jpeg_read_header() */
 
   (void) jpeg_read_header(&cinfo, TRUE);
-
-#ifdef IOQ3_STM32_HARDWARE_JPEG
-  if (cinfo.data_precision == 8 && !cinfo.progressive_mode && !cinfo.arith_code &&
-      !jpeg_has_multiple_scans(&cinfo) && cinfo.jpeg_color_space == JCS_YCbCr &&
-      cinfo.num_components == 3 &&
-      cinfo.comp_info[1].h_samp_factor == 1 && cinfo.comp_info[1].v_samp_factor == 1 &&
-      cinfo.comp_info[2].h_samp_factor == 1 && cinfo.comp_info[2].v_samp_factor == 1 &&
-      cinfo.image_width > 0 && cinfo.image_width <= 512 &&
-      cinfo.image_height > 0 && cinfo.image_height <= 512) {
-    out = ri.Malloc(cinfo.image_width * cinfo.image_height * 4);
-    if (board_jpeg_decode(fbuffer.b, len, cinfo.image_width, cinfo.image_height,
-                          cinfo.comp_info[0].h_samp_factor, cinfo.comp_info[0].v_samp_factor, out)) {
-      *width = cinfo.image_width;
-      *height = cinfo.image_height;
-      *pic = out;
-      jpeg_destroy_decompress(&cinfo);
-      ri.FS_FreeFile(fbuffer.v);
-      return;
-    }
-    ri.Free(out);
-  }
-#endif
   /* We can ignore the return value from jpeg_read_header since
    *   (a) suspension is not possible with the stdio data source, and
    *   (b) we passed TRUE to reject a tables-only JPEG file as an error.
