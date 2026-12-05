@@ -1,5 +1,7 @@
-#include "client/snd_local.h"
 #include "board_audio_config.h"
+
+#if IOQ3_STM32_AUDIO_ENABLED
+#include "client/snd_local.h"
 #include "board_platform.h"
 #include "board_startup.h"
 #include "stm32h747i_discovery_bus.h"
@@ -285,3 +287,5 @@ void HAL_SAI_ErrorCallback(SAI_HandleTypeDef *instance)
         ++board_audio_dma_errors;
     }
 }
+
+#endif

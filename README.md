@@ -195,6 +195,8 @@ Game memory uses the ioquake3 zone and hunk as well as the Newlib heap in SDRAM.
 
 ### CM7 headphone audio
 
+Set `IOQ3_STM32_AUDIO_ENABLED` to `0` in `Applications/STM32H747I-DISCO/CM7/board_audio_config.h` to build without audio. It defaults to `1`.
+
 The WM8994 codec receives 16-bit stereo PCM at 16 kHz from SAI1 over circular DMA. The ring uses spare space in the non-cacheable LCD reservation, and the default 1000 ms costs 64,000 bytes. Pass `-DIOQ3_STM32_AUDIO_BUFFER_MS=1500` to the game CMake preset to change the duration, or edit the default in `Applications/STM32H747I-DISCO/CM7/board_audio_config.h`. Supported values are 100–2000 ms. The sample cache is capped at 768 KiB and only one raw stream is reserved for music.
 
 In CubeIDE, inspect `board_audio_underruns` and `board_audio_dma_errors`. The game thread supplies new samples. A stall longer than the buffered audio can still cause an underrun.

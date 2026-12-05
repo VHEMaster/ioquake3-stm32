@@ -59,9 +59,12 @@
 #endif
 
 #ifdef IOQ3_STM32_GAME
+#include "board_audio_config.h"
+#if IOQ3_STM32_AUDIO_ENABLED
 #define HAL_SAI_MODULE_ENABLED
 #define USE_HAL_SAI_REGISTER_CALLBACKS 0U
 #include "stm32h7xx_hal_sai.h"
+#endif
 #endif
 
 #define assert_param(expr) ((void)0U)

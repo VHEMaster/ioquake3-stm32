@@ -1,12 +1,17 @@
 #ifndef BOARD_AUDIO_CONFIG_H
 #define BOARD_AUDIO_CONFIG_H
 
+/* Set to 0 to build the CM7 game without audio. */
+#ifndef IOQ3_STM32_AUDIO_ENABLED
+#define IOQ3_STM32_AUDIO_ENABLED 1
+#endif
+
 /* PCM buffered ahead of playback. Increase if the game spends longer in one frame. */
 #ifndef IOQ3_STM32_AUDIO_BUFFER_MS
 #define IOQ3_STM32_AUDIO_BUFFER_MS 1000U
 #endif
 
-#if IOQ3_STM32_AUDIO_BUFFER_MS < 100 || IOQ3_STM32_AUDIO_BUFFER_MS > 2000
+#if IOQ3_STM32_AUDIO_ENABLED && (IOQ3_STM32_AUDIO_BUFFER_MS < 100 || IOQ3_STM32_AUDIO_BUFFER_MS > 2000)
 #error "The STM32 audio buffer must be between 100 and 2000 ms"
 #endif
 

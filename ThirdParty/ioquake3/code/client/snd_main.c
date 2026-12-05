@@ -483,6 +483,11 @@ void S_Init( void )
 	s_muteWhenMinimized = Cvar_Get( "s_muteWhenMinimized", "0", CVAR_ARCHIVE );
 	s_muteWhenUnfocused = Cvar_Get( "s_muteWhenUnfocused", "0", CVAR_ARCHIVE );
 
+#if defined(IOQ3_PLATFORM_STM32) && !IOQ3_STM32_AUDIO_ENABLED
+	Com_Printf( "Sound disabled on STM32.\n" );
+	return;
+#endif
+
 	cv = Cvar_Get( "s_initsound", "1", 0 );
 	if( !cv->integer ) {
 		Com_Printf( "Sound disabled.\n" );
