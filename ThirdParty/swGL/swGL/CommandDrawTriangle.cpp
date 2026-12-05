@@ -11,10 +11,10 @@ namespace SWGL {
 
     static INLINED uint32_t packColor(const ARGBColor &color) {
 
-        const uint32_t alpha = roundToInt(clampUnit(color.a) * 255.0f);
-        const uint32_t red = roundToInt(clampUnit(color.r) * 255.0f);
-        const uint32_t green = roundToInt(clampUnit(color.g) * 255.0f);
-        const uint32_t blue = roundToInt(clampUnit(color.b) * 255.0f);
+        const uint32_t alpha = packColorChannel(color.a);
+        const uint32_t red = packColorChannel(color.r);
+        const uint32_t green = packColorChannel(color.g);
+        const uint32_t blue = packColorChannel(color.b);
         return (alpha << 24) | (red << 16) | (green << 8) | blue;
     }
 

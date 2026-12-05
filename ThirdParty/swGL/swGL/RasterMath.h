@@ -57,6 +57,17 @@ namespace SWGL {
         return maxFloat(0.0f, minFloat(1.0f, value));
     }
 
+    INLINED unsigned int packColorChannel(float value) {
+#if defined(SWGL_STM32_TOP_DOWN) && defined(__ARM_FP) && (__ARM_FP & 4)
+        const int scaled = roundToInt(value * 255.0f);
+        unsigned int result;
+        __asm__("usat %0, #8, %1" : "=r"(result) : "r"(scaled));
+        return result;
+#else
+        return roundToInt(clampUnit(value) * 255.0f);
+#endif
+    }
+
     INLINED float multiplyAdd(float x, float y, float addend) {
 #ifdef SWGL_SYNC_DRAW
         return std::fma(x, y, addend);
