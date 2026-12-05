@@ -60,7 +60,7 @@ void board_game_run(void)
         if (*error) {
             Sys_Error("%s", error);
         }
-        if (cls.state == CA_ACTIVE) {
+        if (clc.state == CA_ACTIVE) {
             if (board_game_stage != BOARD_GAME_PLAYING) {
                 board_console_stop();
                 board_game_stage = BOARD_GAME_PLAYING;
