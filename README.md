@@ -130,7 +130,7 @@ Replace E: with the actual SD card drive. The script does not automatically retr
 
 ## 6. Vendor drivers
 
-The trimmed CubeH7 source tree includes CMSIS, the STM32H7 HAL, the STM32H747I-DISCO BSP and the components used by that board. The smoke firmware uses CMSIS. Linking the board drivers and initializing the external memories are part of the next startup stage.
+The trimmed CubeH7 source tree includes CMSIS for STM32H747XI, the STM32H7 HAL, the STM32H747I-DISCO BSP and the components used by that board. The build uses the board's GNU startup and linker scripts. The smoke firmware uses CMSIS. Linking the board drivers and initializing the external memories are part of the next startup stage.
 
 ## References and status
 
