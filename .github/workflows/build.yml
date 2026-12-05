@@ -171,3 +171,11 @@ jobs:
           name: stm32-game
           path: build/stm32-game/ioq3-CM7.*
           if-no-files-found: error
+
+      - run: cmake --preset stm32-game-qspi
+      - run: cmake --build --preset stm32-game-qspi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stm32-game-qspi
+          path: build/stm32-game-qspi/ioq3-CM7.*
+          if-no-files-found: error

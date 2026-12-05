@@ -169,6 +169,8 @@ The `stm32-debug`, `stm32-cm7-debug` and `stm32-cm4-debug` presets build the app
 
 The LCD scans an 800 × 480 RGB565 framebuffer from the first MiB of SDRAM. The remaining 31 MiB is available through `board_game_memory`. CM4 starts from its own image and waits for its application role. The base firmware stops after board initialization.
 
+Use `stm32-smoke-debug` for the separate board diagnostics described below. The middleware archive build is:
+
 ### Run ioquake3 on CM7
 
 Select **STM32H747I-DISCO ioquake3** (`stm32-game`) in CubeIDE. From a configured ARM toolchain terminal the equivalent build is:
@@ -184,7 +186,16 @@ Debug or program `build/stm32-game/ioq3-CM7.elf` with ST-LINK through AP0. The E
 
 The firmware shows the LCD console during initialization, starts a local server and automatically runs `devmap pro-q3dm13`. swGL renders at 400 × 240 and presents on the 800 × 480 LCD. Input, audio, cinematics, bots and external networking are disabled in this build. Check `board_game_stage == BOARD_GAME_PLAYING` and an increasing `board_game_frames` in CubeIDE. On an engine error, inspect `board_game_error` or read the message on the LCD.
 
-Use `stm32-smoke-debug` for the separate board diagnostics described below. The middleware archive build is:
+### Execute the game from QSPI
+
+The `stm32-game-qspi` preset places the engine and the three baseq3 modules in QSPI at `0x90000000`. The boot code, board drivers, and swGL stay in internal flash bank 1. Mutable game state and the heap use SDRAM, and the game reads the same microSD data.
+
+```powershell
+cmake --preset stm32-game-qspi
+cmake --build --preset stm32-game-qspi
+```
+
+In STM32CubeProgrammer, enable the `MT25TL01G_STM32H747I-DISCO` external loader and program `build/stm32-game-qspi/ioq3-CM7.hex`. The HEX contains the internal and QSPI addresses for the same build. See [ST UM3008](https://www.st.com/resource/en/user_manual/dm00871566-.pdf#page=7) for the loader selection. For a CubeIDE debug session after programming, use the matching ELF for symbols and disable image download. The board configures QSPI memory mapping before calling the engine.
 
 ```powershell
 cmake --build --preset stm32-middleware

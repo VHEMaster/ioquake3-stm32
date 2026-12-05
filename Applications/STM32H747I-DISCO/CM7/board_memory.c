@@ -82,6 +82,29 @@ static int32_t board_sdram_check(uint32_t pattern)
 
 #endif
 
+#ifdef IOQ3_STM32_GAME_XIP
+static void board_qspi_enable_execute(void)
+{
+    MPU_Region_InitTypeDef config = {
+        .Enable = MPU_REGION_ENABLE,
+        .Number = MPU_REGION_NUMBER2,
+        .BaseAddress = QSPI_BASE_ADDRESS,
+        .Size = MPU_REGION_SIZE_8MB,
+        .TypeExtField = MPU_TEX_LEVEL0,
+        .AccessPermission = MPU_REGION_PRIV_RO_URO,
+        .DisableExec = MPU_INSTRUCTION_ACCESS_ENABLE,
+        .IsShareable = MPU_ACCESS_NOT_SHAREABLE,
+        .IsCacheable = MPU_ACCESS_CACHEABLE,
+        .IsBufferable = MPU_ACCESS_NOT_BUFFERABLE
+    };
+
+    __DSB();
+    HAL_MPU_ConfigRegion(&config);
+    __DSB();
+    __ISB();
+}
+#endif
+
 static int32_t board_qspi_init(void)
 {
 #ifdef IOQ3_BOARD_SMOKE
@@ -132,6 +155,9 @@ static int32_t board_qspi_init(void)
     }
     board_memory_region(MPU_REGION_NUMBER1, QSPI_BASE_ADDRESS, MPU_REGION_SIZE_128MB,
                         MPU_REGION_PRIV_RO_URO);
+#ifdef IOQ3_STM32_GAME_XIP
+    board_qspi_enable_execute();
+#endif
 
 #ifdef IOQ3_BOARD_SMOKE
     board_smoke_stage = BOARD_SMOKE_QSPI_CHECK;

@@ -37,6 +37,12 @@ static void game_halt(void)
 
 void board_game_run(void)
 {
+#ifdef IOQ3_STM32_GAME_XIP
+    extern const volatile uint32_t __ioq3_xip_magic;
+    if (__ioq3_xip_magic != 0x33514F49U) {
+        Sys_Error("ioquake3 QSPI image missing. Program ioq3-CM7.hex.");
+    }
+#endif
     char command[] =
         "+set dedicated 0 +set sv_maxclients 1 +set bot_enable 0 "
         "+set r_picmip 3 +set r_vertexLight 1 +set r_dynamiclight 0 +set r_primitives 2 "

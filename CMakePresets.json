@@ -112,6 +112,15 @@
             }
         },
         {
+            "name": "stm32-game-qspi",
+            "displayName": "STM32H747I-DISCO ioquake3 (QSPI XIP)",
+            "inherits": "stm32-game",
+            "binaryDir": "${sourceDir}/build/stm32-game-qspi",
+            "cacheVariables": {
+                "IOQ3_STM32_GAME_XIP": "ON"
+            }
+        },
+        {
             "name": "stm32-swgl-demo",
             "displayName": "STM32H747I-DISCO swGL Triangle",
             "inherits": "stm32-cm7-debug",
@@ -172,6 +181,10 @@
         {
             "name": "stm32-game",
             "configurePreset": "stm32-game"
+        },
+        {
+            "name": "stm32-game-qspi",
+            "configurePreset": "stm32-game-qspi"
         },
         {
             "name": "stm32-swgl-demo",
