@@ -7,6 +7,7 @@
 static bool touch_available;
 static bool overlay_attempted;
 static bool was_active;
+static int mouse_dx, mouse_dy;
 static struct {
     int key;
     bool down;
@@ -37,6 +38,7 @@ void IN_Init(void *window)
 void IN_Shutdown(void)
 {
     board_touch_read(false);
+    mouse_dx = mouse_dy = 0;
     board_touch_overlay_update(false, 0U);
 }
 
@@ -61,11 +63,17 @@ void IN_Frame(void)
     const board_touch_input_t input = board_touch_read(active);
     if (active || was_active) {
         const int now = Sys_Milliseconds();
-        const int axes[] = { input.move_x, input.move_y, input.look_x, input.look_y };
+        const int axes[] = { input.move_x, input.move_y };
         const bool pressed[] = { input.fire, input.jump };
         bool queued = true;
         for (unsigned axis = 0; axis < ARRAY_LEN(axes); ++axis) {
             queued &= Com_QueueEvent(now, SE_JOYSTICK_AXIS, axis, axes[axis], 0, NULL);
+        }
+        mouse_dx = active ? ClampShort(mouse_dx + input.look_dx) : 0;
+        mouse_dy = active ? ClampShort(mouse_dy + input.look_dy) : 0;
+        if ((mouse_dx != 0 || mouse_dy != 0) &&
+            Com_QueueEvent(now, SE_MOUSE, mouse_dx, mouse_dy, 0, NULL)) {
+            mouse_dx = mouse_dy = 0;
         }
         for (unsigned i = 0; i < ARRAY_LEN(actions); ++i) {
             actions[i].pending = active && (actions[i].pending || pressed[i]);

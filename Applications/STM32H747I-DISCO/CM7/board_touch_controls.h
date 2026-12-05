@@ -10,12 +10,11 @@
 typedef struct {
     struct {
         board_touch_point_t origin;
+        board_touch_point_t previous;
         uint8_t id;
         uint8_t control;
     } fingers[BOARD_TOUCH_CONTACTS];
     board_touch_input_t input;
-    int32_t look_x_sum, look_y_sum;
-    uint16_t samples;
     uint8_t pressed;
 } board_touch_controls_t;
 

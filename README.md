@@ -219,18 +219,19 @@ An initialization code of `-2` means the LAN8742A did not respond with its expec
 ### CM7 touchscreen controls
 
 The overlay appears during a match. Start a drag inside the left circle to
-move or inside the right circle to aim. A thumb appears inside the circle
-during a drag and disappears on release. Fire and jump (Space) are above the
-right stick. Hold either action button and drag to aim while the left thumb
-moves. The FT6x06 tracks two simultaneous contacts. Use the board joystick in
-menus.
+move. A thumb appears inside the circle during a drag and disappears on
+release. The rest of the screen is the aim surface, except the fire and jump
+(Space) buttons stacked near the right edge. Hold either action button and drag
+to aim while the left thumb moves. The FT6x06 tracks two simultaneous contacts.
+Use the board joystick in menus.
 
 The firmware polls the touch controller every 8 ms using the I2C4 interrupts.
-The four stick axes use ioquake3's joystick input. Adjust aim with the normal
-`j_yaw` and `j_pitch` cvars. The fire button defaults to `JOY31` bound to
+Movement uses two joystick axes. Aim uses relative mouse movement, so a
+stationary finger leaves the view still. Adjust it with the normal
+`sensitivity`, `m_yaw` and `m_pitch` cvars. The fire button defaults to `JOY31` bound to
 `+attack` when that key has no binding. The alpha overlay uses the second LTDC
 layer. It uses 422,400 bytes in a dedicated 512 KiB non-cacheable region at the
-end of SDRAM. The stick thumbs update during vertical blanking, independently
+end of SDRAM. The movement thumb updates during vertical blanking, independently
 of the game frame rate.
 In CubeIDE, `board_touch_status == 1` means the controller responded with its
 expected ID. `board_touch_debug` reports the I2C address, chip ID, received

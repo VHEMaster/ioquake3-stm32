@@ -6,12 +6,11 @@
 
 const board_touch_point_t board_touch_centers[BOARD_TOUCH_CONTROL_COUNT] = {
     [BOARD_TOUCH_MOVE] = { 104, 356 },
-    [BOARD_TOUCH_LOOK] = { 696, 356 },
-    [BOARD_TOUCH_FIRE] = { 638, 222 },
-    [BOARD_TOUCH_JUMP] = { 750, 222 }
+    [BOARD_TOUCH_FIRE] = { 736, 267 },
+    [BOARD_TOUCH_JUMP] = { 736, 381 }
 };
 
-static int stick_axis(int delta, bool look)
+static int stick_axis(int delta)
 {
     const int magnitude = delta < 0 ? -delta : delta;
     if (magnitude <= STICK_DEAD_ZONE) {
@@ -19,29 +18,30 @@ static int stick_axis(int delta, bool look)
     }
     const int travel = STICK_TRAVEL - STICK_DEAD_ZONE;
     const int linear = magnitude < STICK_TRAVEL ? magnitude - STICK_DEAD_ZONE : travel;
-    /* Use a softer response near the centre for small aim corrections. */
-    const int value = look ? (linear * 1800 + linear * linear * 5400 / travel) / travel
-                           : linear * 508 / travel;
+    const int value = linear * 508 / travel;
     return delta < 0 ? -value : value;
 }
 
 static uint8_t pick_control(board_touch_point_t point, uint8_t occupied)
 {
     for (uint8_t control = 0; control < BOARD_TOUCH_CONTROL_COUNT; ++control) {
+        if (control == BOARD_TOUCH_LOOK) {
+            continue;
+        }
         const int dx = point.x - board_touch_centers[control].x;
         const int dy = point.y - board_touch_centers[control].y;
-        const int radius = control <= BOARD_TOUCH_LOOK ? BOARD_TOUCH_STICK_RADIUS :
-                                                        BOARD_TOUCH_BUTTON_RADIUS;
-        if (dx * dx + dy * dy <= radius * radius && !(occupied & (1U << control))) {
-            return control;
+        const int radius = control == BOARD_TOUCH_MOVE ? BOARD_TOUCH_STICK_RADIUS :
+                                                         BOARD_TOUCH_BUTTON_RADIUS;
+        if (dx * dx + dy * dy <= radius * radius) {
+            return occupied & (1U << control) ? UNASSIGNED : control;
         }
     }
-    return UNASSIGNED;
+    return occupied & (1U << BOARD_TOUCH_LOOK) ? UNASSIGNED : BOARD_TOUCH_LOOK;
 }
 
-static board_touch_point_t thumb_position(board_touch_point_t point, uint8_t control)
+static board_touch_point_t thumb_position(board_touch_point_t point)
 {
-    const board_touch_point_t center = board_touch_centers[control];
+    const board_touch_point_t center = board_touch_centers[BOARD_TOUCH_MOVE];
     int dx = point.x - center.x;
     int dy = point.y - center.y;
     const int squared = dx * dx + dy * dy;
@@ -61,6 +61,18 @@ static board_touch_point_t thumb_position(board_touch_point_t point, uint8_t con
         dy = dy * limit / lo;
     }
     return (board_touch_point_t){ (int16_t)(center.x + dx), (int16_t)(center.y + dy) };
+}
+
+static int16_t add_motion(int16_t accumulated, int delta)
+{
+    const int value = accumulated + delta;
+    if (value > INT16_MAX) {
+        return INT16_MAX;
+    }
+    if (value < INT16_MIN) {
+        return INT16_MIN;
+    }
+    return (int16_t)value;
 }
 
 bool board_touch_controls_sample(board_touch_controls_t *controls,
@@ -107,6 +119,7 @@ bool board_touch_controls_sample(board_touch_controls_t *controls,
 
     board_touch_input_t input = {0};
     uint8_t look_source = UNASSIGNED;
+    int look_dx = 0, look_dy = 0;
     for (size_t i = 0; i < count; ++i) {
         const uint8_t id = ids[i] + 1U;
         size_t slot = 0U;
@@ -121,40 +134,30 @@ bool board_touch_controls_sample(board_touch_controls_t *controls,
             controls->fingers[slot].id = id;
             controls->fingers[slot].control = pick_control(points[i], occupied);
             controls->fingers[slot].origin = points[i];
+            controls->fingers[slot].previous = points[i];
         }
         const uint8_t control = controls->fingers[slot].control;
         if (control == UNASSIGNED) {
             continue;
         }
         occupied |= 1U << control;
-        if (control <= BOARD_TOUCH_LOOK) {
-            input.thumb[control] = thumb_position(points[i], control);
-        }
-        const int dx = points[i].x - controls->fingers[slot].origin.x;
-        const int dy = points[i].y - controls->fingers[slot].origin.y;
         if (control == BOARD_TOUCH_MOVE) {
-            input.move_x = stick_axis(dx, false);
-            input.move_y = stick_axis(dy, false);
+            input.move_thumb = thumb_position(points[i]);
+            input.move_x = stick_axis(points[i].x - controls->fingers[slot].origin.x);
+            input.move_y = stick_axis(points[i].y - controls->fingers[slot].origin.y);
         } else if (control < look_source) {
-            /* A finger starting on either action button can also aim when dragged. */
+            /* Action buttons also aim when dragged. The aim contact takes priority. */
             look_source = control;
-            input.look_x = stick_axis(dx, true);
-            input.look_y = stick_axis(dy, true);
+            look_dx = points[i].x - controls->fingers[slot].previous.x;
+            look_dy = points[i].y - controls->fingers[slot].previous.y;
         }
+        controls->fingers[slot].previous = points[i];
     }
 
     input.held = occupied;
+    input.look_dx = add_motion(controls->input.look_dx, look_dx);
+    input.look_dy = add_motion(controls->input.look_dy, look_dy);
     controls->pressed |= occupied & ~controls->input.held;
     controls->input = input;
-
-    /* Keep a short aim gesture even if it finishes before the next rendered frame. */
-    if (controls->samples == 128U) {
-        controls->look_x_sum /= 2;
-        controls->look_y_sum /= 2;
-        controls->samples /= 2U;
-    }
-    controls->look_x_sum += input.look_x;
-    controls->look_y_sum += input.look_y;
-    ++controls->samples;
     return true;
 }

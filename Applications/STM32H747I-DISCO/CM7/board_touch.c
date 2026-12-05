@@ -124,32 +124,23 @@ board_touch_input_t board_touch_read(bool active)
     }
     enabled = active;
     board_touch_input_t input = controls.input;
-    const unsigned samples = controls.samples;
-    const int32_t look_x_sum = controls.look_x_sum;
-    const int32_t look_y_sum = controls.look_y_sum;
     const uint8_t actions = input.held | controls.pressed;
     controls.pressed = 0U;
-    controls.samples = 0U;
-    controls.look_x_sum = 0;
-    controls.look_y_sum = 0;
+    controls.input.look_dx = 0;
+    controls.input.look_dy = 0;
     __set_PRIMASK(primask);
 
-    if (samples != 0U) {
-        input.look_x = look_x_sum / (int32_t)samples;
-        input.look_y = look_y_sum / (int32_t)samples;
-    }
     input.fire = (actions & (1U << BOARD_TOUCH_FIRE)) != 0U;
     input.jump = (actions & (1U << BOARD_TOUCH_JUMP)) != 0U;
     return input;
 }
 
-uint8_t board_touch_thumbs(board_touch_point_t points[2])
+bool board_touch_move_thumb(board_touch_point_t *point)
 {
     const uint32_t primask = __get_PRIMASK();
     __disable_irq();
-    points[0] = controls.input.thumb[0];
-    points[1] = controls.input.thumb[1];
-    const uint8_t held = controls.input.held;
+    *point = controls.input.move_thumb;
+    const bool held = (controls.input.held & (1U << BOARD_TOUCH_MOVE)) != 0U;
     __set_PRIMASK(primask);
     return held;
 }

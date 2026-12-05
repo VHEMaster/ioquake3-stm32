@@ -4,14 +4,14 @@
 
 #define OVERLAY_LAYER 1U
 #define STICK_TILE_SIZE 160U
-#define BUTTON_TILE_SIZE 80U
+#define BUTTON_TILE_SIZE 112U
 #define OVERLAY_DMA_TIMEOUT_MS 20U
 
 static bool overlay_ready;
 static volatile bool overlay_visible;
 static uint8_t displayed_controls;
-static uint8_t displayed_thumbs;
-static board_touch_point_t thumb_positions[2];
+static bool thumb_visible;
+static board_touch_point_t thumb_position;
 static uint16_t overlay[BOARD_TOUCH_OVERLAY_HEIGHT][BOARD_TOUCH_WIDTH]
     __attribute__((section(".touch_overlay"), aligned(32)));
 
@@ -55,7 +55,7 @@ static bool dma_blit(uint32_t mode, uint32_t source, uint16_t *destination,
 
 static uint32_t tile_pixel(enum board_touch_control control, int x, int y, bool pressed)
 {
-    const bool stick = control <= BOARD_TOUCH_LOOK;
+    const bool stick = control == BOARD_TOUCH_MOVE;
     const int radius = stick ? BOARD_TOUCH_STICK_RADIUS : BOARD_TOUCH_BUTTON_RADIUS;
     const int distance = x * x + y * y;
     if (distance > radius * radius) {
@@ -66,13 +66,17 @@ static uint32_t tile_pixel(enum board_touch_control control, int x, int y, bool 
         return distance >= inner * inner ? 0x99c6e5ffU : 0U;
     }
 
-    const int ax = x < 0 ? -x : x;
+    const int gx = x * 2 / 3;
+    const int gy = y * 2 / 3;
+    const int ax = gx < 0 ? -gx : gx;
+    const int glyph_distance = gx * gx + gy * gy;
     bool glyph;
     if (control == BOARD_TOUCH_FIRE) {
-        glyph = distance <= 8 * 8 || (distance >= 13 * 13 && distance <= 16 * 16);
+        glyph = glyph_distance <= 8 * 8 ||
+                (glyph_distance >= 13 * 13 && glyph_distance <= 16 * 16);
     } else {
-        glyph = (ax <= 3 && y >= -13 && y <= 16) ||
-                (y <= 4 && ax - y >= 12 && ax - y <= 16);
+        glyph = (ax <= 3 && gy >= -13 && gy <= 16) ||
+                (gy <= 4 && ax - gy >= 12 && ax - gy <= 16);
     }
     if (glyph) {
         return pressed ? 0xfff0ffffU : 0xccffffffU;
@@ -85,7 +89,7 @@ static uint32_t tile_pixel(enum board_touch_control control, int x, int y, bool 
 
 static bool draw_tile(enum board_touch_control control, bool pressed)
 {
-    const unsigned size = control <= BOARD_TOUCH_LOOK ? STICK_TILE_SIZE : BUTTON_TILE_SIZE;
+    const unsigned size = control == BOARD_TOUCH_MOVE ? STICK_TILE_SIZE : BUTTON_TILE_SIZE;
     const int half = (int)size / 2;
     _Alignas(32) uint32_t sprite[size][size];
     for (unsigned y = 0; y < size; ++y) {
@@ -119,27 +123,20 @@ void HAL_LTDC_LineEventCallback(LTDC_HandleTypeDef *ltdc)
     if (ltdc != &hlcd_ltdc || !overlay_visible) {
         return;
     }
-    board_touch_point_t points[2];
-    const uint8_t held = board_touch_thumbs(points);
-    for (unsigned stick = BOARD_TOUCH_MOVE; stick <= BOARD_TOUCH_LOOK; ++stick) {
-        const uint8_t bit = 1U << stick;
-        const bool shown = (displayed_thumbs & bit) != 0U;
-        const bool pressed = (held & bit) != 0U;
-        if (shown && pressed && points[stick].x == thumb_positions[stick].x &&
-            points[stick].y == thumb_positions[stick].y) {
-            continue;
-        }
-        if (shown) {
-            paint_thumb(thumb_positions[stick], false);
-            displayed_thumbs &= ~bit;
+    board_touch_point_t point;
+    const bool pressed = board_touch_move_thumb(&point);
+    if (pressed != thumb_visible ||
+        (pressed && (point.x != thumb_position.x || point.y != thumb_position.y))) {
+        if (thumb_visible) {
+            paint_thumb(thumb_position, false);
         }
         if (pressed) {
-            paint_thumb(points[stick], true);
-            thumb_positions[stick] = points[stick];
-            displayed_thumbs |= bit;
+            paint_thumb(point, true);
+            thumb_position = point;
         }
+        thumb_visible = pressed;
+        __DSB();
     }
-    __DSB();
     HAL_LTDC_ProgramLineEvent(ltdc, ltdc->Init.AccumulatedActiveH + 1U);
 }
 
@@ -152,7 +149,7 @@ bool board_touch_overlay_init(void)
         return false;
     }
     for (unsigned control = 0; control < BOARD_TOUCH_CONTROL_COUNT; ++control) {
-        if (!draw_tile(control, false)) {
+        if (control != BOARD_TOUCH_LOOK && !draw_tile(control, false)) {
             return false;
         }
     }
