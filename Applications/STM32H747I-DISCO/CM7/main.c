@@ -29,6 +29,12 @@ uint32_t board_milliseconds(void)
     return HAL_GetTick();
 }
 
+static void board_halt(void)
+{
+    for (;;) {
+    }
+}
+
 static void board_require(int32_t status)
 {
     if (status != 0) {
@@ -38,9 +44,7 @@ static void board_require(int32_t status)
         if (board_startup_stage > BOARD_STARTUP_LED) {
             BSP_LED_On(LED1);
         }
-        for (;;) {
-            __WFI();
-        }
+        board_halt();
     }
 }
 #endif
@@ -88,12 +92,15 @@ int main(void)
     if (board_storage_status == FR_OK) {
         board_game_run();
     }
+    board_halt();
 #elif defined(IOQ3_STM32_SWGL_DEMO)
     board_swgl_demo();
-#endif
+    board_halt();
+#else
     for (;;) {
         __WFI();
     }
+#endif
 #endif
 }
 

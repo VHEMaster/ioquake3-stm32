@@ -34,7 +34,6 @@ static void game_halt(void) Q_NO_RETURN;
 static void game_halt(void)
 {
     for (;;) {
-        __WFI();
     }
 }
 
