@@ -1,13 +1,31 @@
 #include "stm32h7xx.h"
 #include "board_smoke.h"
 
+#if defined(CORE_CM7)
+#include "stm32h747i_discovery.h"
+#else
+static volatile uint32_t ticks;
+#endif
+
 volatile uint32_t board_smoke_stage;
 volatile uint32_t board_smoke_heartbeat;
-static volatile uint32_t ticks;
 
 void SysTick_Handler(void)
 {
+#if defined(CORE_CM7)
+    HAL_IncTick();
+#else
     ticks++;
+#endif
+}
+
+static uint32_t board_smoke_ticks(void)
+{
+#if defined(CORE_CM7)
+    return HAL_GetTick();
+#else
+    return ticks;
+#endif
 }
 
 void board_smoke_run(void)
@@ -15,17 +33,12 @@ void board_smoke_run(void)
     uint32_t last_tick;
 
     board_smoke_stage = 1U;
-    SystemCoreClockUpdate();
-
 #if defined(CORE_CM7)
-    /* H747I-DISCO LED1 (green): PI12, from the ST BSP. */
-    RCC->AHB4ENR |= RCC_AHB4ENR_GPIOIEN;
-    (void)RCC->AHB4ENR;
-    GPIOI->BSRR = 1UL << (12U + 16U);
-    GPIOI->MODER = (GPIOI->MODER & ~(3UL << 24U)) | (1UL << 24U);
-#endif
-
+    if (HAL_Init() != HAL_OK || BSP_LED_Init(LED1) != BSP_ERROR_NONE) {
+#else
+    SystemCoreClockUpdate();
     if (SysTick_Config(SystemCoreClock / 1000U) != 0U) {
+#endif
         board_smoke_stage = 0xFFFFFFFFU;
         for (;;) {
             __NOP();
@@ -33,13 +46,13 @@ void board_smoke_run(void)
     }
 
     board_smoke_stage = 2U;
-    last_tick = ticks;
+    last_tick = board_smoke_ticks();
     for (;;) {
-        if ((uint32_t)(ticks - last_tick) >= 500U) {
+        if ((uint32_t)(board_smoke_ticks() - last_tick) >= 500U) {
             last_tick += 500U;
             board_smoke_heartbeat++;
 #if defined(CORE_CM7)
-            GPIOI->BSRR = 1UL << ((board_smoke_heartbeat & 1U) ? 12U : 28U);
+            BSP_LED_Toggle(LED1);
 #endif
         }
         __WFI();

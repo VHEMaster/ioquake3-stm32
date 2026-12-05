@@ -21,6 +21,25 @@ function(add_core core cpu fpu)
         "${BOARD_DIR}/Common")
     target_compile_definitions(${target} PRIVATE
         STM32H747xx CORE_${core} USE_PWR_DIRECT_SMPS_SUPPLY)
+    if(core STREQUAL "CM7")
+        set(hal "${CUBE}/Drivers/STM32H7xx_HAL_Driver")
+        set(bsp "${CUBE}/Drivers/BSP/STM32H747I-DISCO")
+        target_sources(${target} PRIVATE
+            "${hal}/Src/stm32h7xx_hal.c"
+            "${hal}/Src/stm32h7xx_hal_cortex.c"
+            "${hal}/Src/stm32h7xx_hal_exti.c"
+            "${hal}/Src/stm32h7xx_hal_flash.c"
+            "${hal}/Src/stm32h7xx_hal_flash_ex.c"
+            "${hal}/Src/stm32h7xx_hal_gpio.c"
+            "${hal}/Src/stm32h7xx_hal_rcc.c"
+            "${hal}/Src/stm32h7xx_hal_rcc_ex.c"
+            "${bsp}/stm32h747i_discovery.c")
+        target_include_directories(${target} PRIVATE
+            "${hal}/Inc"
+            "${bsp}"
+            "${BOARD_DIR}/CM7")
+        target_compile_definitions(${target} PRIVATE USE_HAL_DRIVER USE_STM32H747I_DISCO)
+    endif()
     set(arch -mcpu=${cpu} -mthumb -mfpu=${fpu} -mfloat-abi=hard)
     target_compile_options(${target} PRIVATE ${arch}
         -ffunction-sections -fdata-sections

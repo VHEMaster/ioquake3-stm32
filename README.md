@@ -2,7 +2,7 @@
 
 Embedded id Tech 3 port targeting the stock STM32H747I-DISCO (STM32H747XI, 32 MiB SDRAM, 800x480 LCD), with a separate desktop reference and testing environment.
 
-**Status:** initial infrastructure. The desktop reference builds the upstream engine with native dynamic game libraries; the embedded application is a CMSIS-only dual-core smoke test, not a playable STM32 port. The static game and middleware targets are separate archives; they are not yet linked into the final engine.
+**Status:** initial infrastructure. The desktop reference builds the upstream engine with native dynamic game libraries; the embedded application is a dual-core smoke test, not a playable STM32 port. The static game and middleware targets are separate archives; they are not yet linked into the final engine.
 
 ## Repository layout
 
@@ -94,7 +94,7 @@ This builds both independent images:
 - build/stm32-debug/ioq3-CM7.elf/.bin/.map (internal flash bank 1, 0x08000000)
 - build/stm32-debug/ioq3-CM4.elf/.bin/.map (internal flash bank 2, 0x08100000)
 
-The vendor startup/system/linker files are from CubeH7 v1.13.1. Current firmware only increments debugger-visible heartbeat variables and blinks LED1 on CM7. It does not initialize SDRAM, QSPI, LCD or FreeRTOS yet. The separate middleware archive build is:
+The vendor startup/system/linker files are from CubeH7 v1.13.1. The smoke firmware increments debugger-visible heartbeat variables on each core and blinks LED1 through HAL/BSP on CM7. It does not initialize SDRAM, QSPI, LCD or FreeRTOS yet. The separate middleware archive build is:
 
 ```powershell
 cmake --build --preset stm32-middleware
@@ -130,7 +130,7 @@ Replace E: with the actual SD card drive. The script does not automatically retr
 
 ## 6. Vendor drivers
 
-The trimmed CubeH7 source tree includes CMSIS for STM32H747XI, the STM32H7 HAL, the STM32H747I-DISCO BSP and the components used by that board. The build uses the board's GNU startup and linker scripts. The smoke firmware uses CMSIS. Linking the board drivers and initializing the external memories are part of the next startup stage.
+The trimmed CubeH7 source tree includes CMSIS for STM32H747XI, the STM32H7 HAL, the STM32H747I-DISCO BSP and the components used by that board. The build uses the board's GNU startup and linker scripts. The CM7 smoke image links the HAL core, GPIO, EXTI, flash, RCC, Cortex and the board LED driver. External memory initialization is part of the next startup stage.
 
 ## References and status
 

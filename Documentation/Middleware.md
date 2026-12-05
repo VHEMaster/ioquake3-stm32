@@ -1,6 +1,6 @@
 # Middleware build targets
 
-Use the separately imported FatFs, FreeRTOS and LwIP packages. The `stm32-middleware` build target compiles all three as CM7 archives, but intentionally does not link them into the CMSIS smoke firmware.
+Use the separately imported FatFs, FreeRTOS and LwIP packages. The `stm32-middleware` build target compiles all three as CM7 archives, but intentionally does not link them into the smoke firmware.
 
 FatFs: R0.16, code page 437, long file names on the caller stack, writable FAT volume, no RTC until a board time source is integrated. SD disk driver remains to be implemented.
 
