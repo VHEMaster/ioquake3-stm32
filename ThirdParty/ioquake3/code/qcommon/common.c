@@ -37,8 +37,8 @@ int demo_protocols[] =
 
 #define MIN_DEDICATED_COMHUNKMEGS 1
 #ifdef IOQ3_PLATFORM_STM32
-#define DEF_COMHUNKMEGS     16
-#define DEF_COMZONEMEGS     3
+#define DEF_COMHUNKMEGS     14
+#define DEF_COMZONEMEGS     2
 #else
 #define DEF_COMHUNKMEGS     128
 #define DEF_COMZONEMEGS     48

@@ -31,3 +31,7 @@ void CL_PlayCinematic_f(void)
 {
     Com_Printf("Cinematics are disabled on STM32.\n");
 }
+
+void SCR_DrawCinematic(void) {}
+void SCR_RunCinematic(void) {}
+void SCR_StopCinematic(void) {}

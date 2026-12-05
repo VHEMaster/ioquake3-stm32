@@ -167,7 +167,22 @@ This builds both independent images:
 
 The `stm32-debug`, `stm32-cm7-debug` and `stm32-cm4-debug` presets build the application firmware. On CM7 the application starts HAL and the board clocks, configures the MPU and external memory, enables the caches, starts the LCD and joystick, and mounts the microSD with FatFs. The SD volume remains mounted. Inspect `board_startup_stage`, `board_startup_status` and `board_storage_status` in CubeIDE. With a valid FAT card, startup reaches `BOARD_STARTUP_RUNNING` with `board_storage_status == FR_OK`.
 
-The LCD scans an 800 × 480 RGB565 framebuffer from the first MiB of SDRAM. The remaining 31 MiB is available through `board_game_memory`. CM4 starts from its own image and waits for its application role. The engine entry point and renderer are pending.
+The LCD scans an 800 × 480 RGB565 framebuffer from the first MiB of SDRAM. The remaining 31 MiB is available through `board_game_memory`. CM4 starts from its own image and waits for its application role. The base firmware stops after board initialization.
+
+### Run ioquake3 on CM7
+
+Select **STM32H747I-DISCO ioquake3** (`stm32-game`) in CubeIDE. From a configured ARM toolchain terminal the equivalent build is:
+
+```powershell
+cmake --preset stm32-game
+cmake --build --preset stm32-game
+```
+
+Put the extracted game data in `ioquake3/baseq3` on the FAT microSD. The port needs `default.cfg`, the game assets, and `maps/pro-q3dm13.bsp` in that directory. Use the already prepared baseq3 data from the desktop port or the board map probe.
+
+Debug or program `build/stm32-game/ioq3-CM7.elf` with ST-LINK through AP0. The ELF uses flash in both banks and leaves the first 128 KiB sector of bank 2 for the current CM4 image. Use the ELF with sector erase so the programmer skips that sector. Option bytes stay at their existing settings.
+
+The firmware shows the LCD console during initialization, starts a local server and automatically runs `devmap pro-q3dm13`. swGL renders at 400 × 240 and presents on the 800 × 480 LCD. Input, audio, cinematics, bots and external networking are disabled in this build. Check `board_game_stage == BOARD_GAME_PLAYING` and an increasing `board_game_frames` in CubeIDE. On an engine error, inspect `board_game_error` or read the message on the LCD.
 
 Use `stm32-smoke-debug` for the separate board diagnostics described below. The middleware archive build is:
 

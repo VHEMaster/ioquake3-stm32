@@ -40,9 +40,10 @@ target_include_directories(ioq3-engine PRIVATE "${SOURCE_DIR}"
     ${CLIENT_INCLUDE_DIRS} ${RENDERER_INCLUDE_DIRS})
 target_compile_definitions(ioq3-engine PRIVATE
     BOTLIB IOQ3_PLATFORM_STM32 IOQ3_STATIC_BASEQ3 IOQ3_LOOSE_FILES
-    USE_INTERNAL_SDL_HEADERS USE_INTERNAL_JPEG ${CLIENT_DEFINITIONS})
+    USE_INTERNAL_SDL_HEADERS USE_INTERNAL_JPEG USE_INTERNAL_ZLIB ${CLIENT_DEFINITIONS})
 target_link_libraries(ioq3-engine PRIVATE stm32-cm7-options swgl-portable)
 target_compile_options(ioq3-engine PRIVATE -Os -g3)
+target_compile_options(swgl-portable PRIVATE -Os)
 
 foreach(module IN LISTS static_game_modules)
     target_link_libraries(${module} PRIVATE stm32-cm7-options)
@@ -55,7 +56,11 @@ function(add_board_game target board_linker)
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${board_linker}")
     file(READ "${board_linker}" script)
     string(REPLACE "MEMORY\n{" "MEMORY\n{\nVM_RAM (rw) : ORIGIN = 0xD0100000, LENGTH = 31M" script "${script}")
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${BOARD_DIR}/GameMemory.ld")
+    string(REPLACE "MEMORY\n{" "MEMORY\n{\nGAME_FLASH (rx) : ORIGIN = 0x08120000, LENGTH = 896K" script "${script}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+        "${BOARD_DIR}/GameCode.ld" "${BOARD_DIR}/GameMemory.ld")
+    file(READ "${BOARD_DIR}/GameCode.ld" code)
+    string(REPLACE "  .text :" "${code}\n  .text :" script "${script}")
     file(READ "${BOARD_DIR}/GameMemory.ld" sections)
     string(REPLACE "  .data :" "${sections}\n  .data :" script "${script}")
     file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/ioq3-game.ld" CONTENT "${script}" @ONLY)

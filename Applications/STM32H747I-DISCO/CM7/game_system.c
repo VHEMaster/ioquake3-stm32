@@ -1,8 +1,7 @@
 #include <errno.h>
 #include <stddef.h>
 
-#include "qcommon/q_shared.h"
-#include "qcommon/qcommon.h"
+#include "client/client.h"
 #include "board_console.h"
 #include "board_platform.h"
 #include "stm32h7xx_hal.h"
@@ -13,11 +12,13 @@ extern unsigned char __ioq3_heap_start[], __ioq3_heap_end[];
 
 static unsigned char *heap_break;
 static char install_path[] = "0:/ioquake3";
+static char no_store_path[] = "";
 
 volatile enum {
     BOARD_GAME_IDLE,
     BOARD_GAME_INITIALIZING,
-    BOARD_GAME_FRAMES,
+    BOARD_GAME_LOADING,
+    BOARD_GAME_PLAYING,
     BOARD_GAME_QUIT,
     BOARD_GAME_ERROR
 } board_game_stage;
@@ -38,7 +39,7 @@ void board_game_run(void)
 {
     char command[] =
         "+set dedicated 0 +set sv_maxclients 1 +set bot_enable 0 "
-        "+set r_picmip 3 +set r_vertexLight 1 +set r_dynamiclight 0 "
+        "+set r_picmip 3 +set r_vertexLight 1 +set r_dynamiclight 0 +set r_primitives 2 "
         "+set cg_drawGun 0 +set com_maxfps 30 +set com_introplayed 1 "
         "+devmap pro-q3dm13";
 
@@ -52,10 +53,20 @@ void board_game_run(void)
     puts("Starting ioquake3 on CM7...");
     Com_Init(command);
 
-    board_game_stage = BOARD_GAME_FRAMES;
+    board_game_stage = BOARD_GAME_LOADING;
     for (;;) {
         Com_Frame();
-        board_game_frames++;
+        const char *error = Cvar_VariableString("com_errorMessage");
+        if (*error) {
+            Sys_Error("%s", error);
+        }
+        if (cls.state == CA_ACTIVE) {
+            if (board_game_stage != BOARD_GAME_PLAYING) {
+                board_console_stop();
+                board_game_stage = BOARD_GAME_PLAYING;
+            }
+            board_game_frames++;
+        }
     }
 }
 
@@ -102,9 +113,12 @@ char *Sys_DefaultInstallPath(void) { return install_path; }
 char *Sys_DefaultHomeConfigPath(void) { return install_path; }
 char *Sys_DefaultHomeDataPath(void) { return install_path; }
 char *Sys_DefaultHomeStatePath(void) { return install_path; }
-char *Sys_SteamPath(void) { return NULL; }
-char *Sys_GogPath(void) { return NULL; }
-char *Sys_MicrosoftStorePath(void) { return NULL; }
+char *Sys_SteamPath(void) { return no_store_path; }
+char *Sys_GogPath(void) { return no_store_path; }
+char *Sys_MicrosoftStorePath(void) { return no_store_path; }
+
+void Sys_GLimpSafeInit(void) {}
+void Sys_GLimpInit(void) {}
 
 void Sys_Init(void) { Cvar_Set("arch", PLATFORM_STRING); }
 void Sys_InitPIDFile(const char *dir) { (void)dir; }
@@ -135,5 +149,6 @@ qboolean Sys_OpenFolderInFileManager(const char *path, qboolean create)
 
 qboolean Sys_DllExtension(const char *path)
 {
-    return COM_CompareExtension(path, DLL_EXT);
+    (void)path;
+    return qfalse;
 }

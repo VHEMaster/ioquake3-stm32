@@ -128,8 +128,13 @@ function(add_core core cpu fpu)
     set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS "${linker}")
     set_target_properties(${target} PROPERTIES
         SUFFIX ".elf" RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+    # A flat binary would fill the reserved gap in bank 2.
+    if(NOT (IOQ3_STM32_GAME AND core STREQUAL "CM7"))
+        add_custom_command(TARGET ${target} POST_BUILD
+            COMMAND "${CMAKE_OBJCOPY}" -O binary "$<TARGET_FILE:${target}>" "${CMAKE_BINARY_DIR}/${target}.bin"
+            VERBATIM)
+    endif()
     add_custom_command(TARGET ${target} POST_BUILD
-        COMMAND "${CMAKE_OBJCOPY}" -O binary "$<TARGET_FILE:${target}>" "${CMAKE_BINARY_DIR}/${target}.bin"
         COMMAND "${CMAKE_SIZE}" "$<TARGET_FILE:${target}>"
         VERBATIM)
 endfunction()
