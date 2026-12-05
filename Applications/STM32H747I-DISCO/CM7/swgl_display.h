@@ -5,9 +5,9 @@
 extern "C" {
 #endif
 
-#define BOARD_SWGL_SCALE  2
+#define BOARD_SWGL_SCALE  5
 
-enum { BOARD_SWGL_WIDTH = 400, BOARD_SWGL_HEIGHT = 240 };
+enum { BOARD_SWGL_WIDTH = 160, BOARD_SWGL_HEIGHT = 96 };
 
 void board_swgl_present(void);
 void board_swgl_stop(void);
