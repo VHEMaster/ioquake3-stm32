@@ -160,7 +160,7 @@ typedef enum {
 	TC_NONE,
 	TC_S3TC,  // this is for the GL_S3_s3tc extension.
 	TC_S3TC_ARB  // this is for the GL_EXT_texture_compression_s3tc extension.
-} textureCompression_t;
+} textureCompression_t Q3_ENUM_ABI;
 
 typedef enum {
 	GLDRV_ICD,					// driver is integrated with window system
@@ -170,7 +170,7 @@ typedef enum {
 								// enum set
 	GLDRV_STANDALONE,			// driver is a non-3Dfx standalone driver
 	GLDRV_VOODOO				// driver is a 3Dfx standalone driver
-} glDriverType_t;
+} glDriverType_t Q3_ENUM_ABI;
 
 typedef enum {
 	GLHW_GENERIC,			// where everything works the way it should
@@ -180,7 +180,7 @@ typedef enum {
 	GLHW_RIVA128,			// where you can't interpolate alpha
 	GLHW_RAGEPRO,			// where you can't modulate alpha on alpha textures
 	GLHW_PERMEDIA2			// where you don't have src*dst
-} glHardwareType_t;
+} glHardwareType_t Q3_ENUM_ABI;
 
 typedef struct {
 	char					renderer_string[MAX_STRING_CHARS];

@@ -11,7 +11,10 @@ extern unsigned char __ioq3_bss_start[], __ioq3_bss_end[];
 extern unsigned char __ioq3_heap_start[], __ioq3_heap_end[];
 
 static unsigned char *heap_break;
-static char install_path[] = "0:/ioquake3";
+#define GAME_SD_PATH "0:/ioquake3"
+
+static char install_path[] = GAME_SD_PATH;
+static char home_path[] = GAME_SD_PATH "/appdata";
 static char no_store_path[] = "";
 
 volatile enum {
@@ -55,7 +58,7 @@ void board_game_run(void)
            (uintptr_t)__ioq3_data_end - (uintptr_t)__ioq3_data_start);
     memset(__ioq3_bss_start, 0, (uintptr_t)__ioq3_bss_end - (uintptr_t)__ioq3_bss_start);
     heap_break = __ioq3_heap_start;
-    install_path[0] = board_storage_volume()[0];
+    install_path[0] = home_path[0] = board_storage_volume()[0];
 
     board_game_stage = BOARD_GAME_INITIALIZING;
     puts("Starting ioquake3 on CM7...");
@@ -117,9 +120,9 @@ char *Sys_GetClipboardData(void) { return NULL; }
 char *Sys_GetCurrentUser(void) { static char user[] = "Player"; return user; }
 char *Sys_Cwd(void) { return install_path; }
 char *Sys_DefaultInstallPath(void) { return install_path; }
-char *Sys_DefaultHomeConfigPath(void) { return install_path; }
-char *Sys_DefaultHomeDataPath(void) { return install_path; }
-char *Sys_DefaultHomeStatePath(void) { return install_path; }
+char *Sys_DefaultHomeConfigPath(void) { return home_path; }
+char *Sys_DefaultHomeDataPath(void) { return home_path; }
+char *Sys_DefaultHomeStatePath(void) { return home_path; }
 char *Sys_SteamPath(void) { return no_store_path; }
 char *Sys_GogPath(void) { return no_store_path; }
 char *Sys_MicrosoftStorePath(void) { return no_store_path; }

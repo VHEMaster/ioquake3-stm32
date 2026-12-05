@@ -193,7 +193,14 @@ typedef int intptr_t;
 
 typedef unsigned char 		byte;
 
-typedef enum {qfalse, qtrue}	qboolean;
+/* Preserve 32-bit enums used by the game-module ABI with ARM GCC's short enums. */
+#if defined(IOQ3_PLATFORM_STM32)
+#define Q3_ENUM_ABI __attribute__((mode(SI)))
+#else
+#define Q3_ENUM_ABI
+#endif
+
+typedef enum {qfalse, qtrue}	qboolean Q3_ENUM_ABI;
 
 typedef union {
 	float f;

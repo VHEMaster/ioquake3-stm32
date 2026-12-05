@@ -1446,6 +1446,9 @@ void Com_InitZoneMemory( void ) {
 
 	// allocate the random block zone
 	cv = Cvar_Get( "com_zoneMegs", DEF_COMZONEMEGS_S, CVAR_LATCH | CVAR_ARCHIVE );
+#ifdef IOQ3_PLATFORM_STM32
+	Cvar_CheckRange( cv, DEF_COMZONEMEGS, DEF_COMZONEMEGS, qtrue );
+#endif
 
 	if ( cv->integer < DEF_COMZONEMEGS ) {
 		s_zoneTotal = 1024 * 1024 * DEF_COMZONEMEGS;
@@ -1564,6 +1567,10 @@ void Com_InitHunkMemory( void ) {
 	// allocate the stack based hunk allocator
 	cv = Cvar_Get( "com_hunkMegs", DEF_COMHUNKMEGS_S, CVAR_LATCH | CVAR_ARCHIVE );
 	Cvar_SetDescription(cv, "The size of the hunk memory segment");
+#ifdef IOQ3_PLATFORM_STM32
+	// A desktop q3config.cfg may request more memory than the board has.
+	Cvar_CheckRange( cv, DEF_COMHUNKMEGS, DEF_COMHUNKMEGS, qtrue );
+#endif
 
 	// if we are not dedicated min allocation is 56, otherwise min is 1
 	if (com_dedicated && com_dedicated->integer) {

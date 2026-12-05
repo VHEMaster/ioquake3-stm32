@@ -229,7 +229,7 @@ SD:/
     missionpack/
 ```
 
-The game folders contain extracted assets (not PK3 files). The appdata folder holds user-writable files.
+The game folders contain extracted assets (not PK3 files). The CM7 client reads and writes `ioquake3/appdata/baseq3/q3config.cfg` on the microSD. The STM32 build uses a 14 MiB hunk and a 2 MiB zone when loading configurations from this directory.
 
 ```powershell
 .\Scripts\Prepare-Assets.ps1 -Destination E:\ioquake3
