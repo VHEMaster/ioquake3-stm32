@@ -86,10 +86,11 @@ namespace SWGL {
 
         // Calculate the blending weights as Q1.8 fixed point values
         const QFloat shift = _mm_set1_ps(256.0f);
-        QInt wx1y1 = _mm_cvtps_epi32(_mm_mul_ps(_mm_mul_ps(fracX0, fracY0), shift));
-        QInt wx0y1 = _mm_cvtps_epi32(_mm_mul_ps(_mm_mul_ps(fracX1, fracY0), shift));
-        QInt wx1y0 = _mm_cvtps_epi32(_mm_mul_ps(_mm_mul_ps(fracX0, fracY1), shift));
-        QInt wx0y0 = _mm_cvtps_epi32(_mm_mul_ps(_mm_mul_ps(fracX1, fracY1), shift));
+        // Non-finite coordinates can produce NaN weights after taking the fractional part.
+        QInt wx1y1 = SIMD::roundToIntInRange<true>(_mm_mul_ps(_mm_mul_ps(fracX0, fracY0), shift));
+        QInt wx0y1 = SIMD::roundToIntInRange<true>(_mm_mul_ps(_mm_mul_ps(fracX1, fracY0), shift));
+        QInt wx1y0 = SIMD::roundToIntInRange<true>(_mm_mul_ps(_mm_mul_ps(fracX0, fracY1), shift));
+        QInt wx0y0 = SIMD::roundToIntInRange<true>(_mm_mul_ps(_mm_mul_ps(fracX1, fracY1), shift));
 
         // TODO: Implement the wrapping modes correctly!
 

@@ -55,10 +55,10 @@ namespace SWGL {
         b = SIMD::clamp(b, cMin, cMax);
 
         // Build result
-        QInt resA = _mm_slli_epi32(_mm_cvtps_epi32(a), 24);
-        QInt resR = _mm_slli_epi32(_mm_cvtps_epi32(r), 16);
-        QInt resG = _mm_slli_epi32(_mm_cvtps_epi32(g), 8);
-        QInt resB = _mm_cvtps_epi32(b);
+        QInt resA = _mm_slli_epi32(SIMD::roundToIntInRange(a), 24);
+        QInt resR = _mm_slli_epi32(SIMD::roundToIntInRange(r), 16);
+        QInt resG = _mm_slli_epi32(SIMD::roundToIntInRange(g), 8);
+        QInt resB = SIMD::roundToIntInRange(b);
 
         return _mm_or_si128(
 
@@ -312,7 +312,7 @@ namespace SWGL {
                         if (depthTesting.isTestEnabled()) {
 
                             depthBufferZ = _mm_load_si128(reinterpret_cast<QInt *>(depthBuffer));
-                            currentZ = _mm_cvtps_epi32(
+                            currentZ = SIMD::roundToIntInRange(
                                 _mm_mul_ps(
                                     _mm_set1_ps(16777215.0f),
                                     SIMD::clamp01(GET_GRADIENT_VALUE_AFFINE(z))

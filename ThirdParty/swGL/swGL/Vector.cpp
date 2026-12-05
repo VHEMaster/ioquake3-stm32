@@ -13,6 +13,7 @@ namespace SWGL {
 
 
 
+#ifndef SWGL_SYNC_DRAW
     // Access to a certain vector element
     float &Vector::x() { return m_data[3]; }
     float &Vector::y() { return m_data[2]; }
@@ -31,6 +32,7 @@ namespace SWGL {
     const float &Vector::g() const { return m_data[2]; }
     const float &Vector::b() const { return m_data[1]; }
     const float &Vector::a() const { return m_data[0]; }
+#endif
 
     float &Vector::operator[](int idx) { return m_data[idx]; }
     const float &Vector::operator[](int idx) const { return m_data[idx]; }

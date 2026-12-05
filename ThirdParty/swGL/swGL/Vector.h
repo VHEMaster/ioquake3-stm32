@@ -18,6 +18,25 @@ namespace SWGL {
         ~Vector() = default;
 
     public:
+#ifdef SWGL_SYNC_DRAW
+        float &x() { return m_data[3]; }
+        float &y() { return m_data[2]; }
+        float &z() { return m_data[1]; }
+        float &w() { return m_data[0]; }
+        const float &x() const { return m_data[3]; }
+        const float &y() const { return m_data[2]; }
+        const float &z() const { return m_data[1]; }
+        const float &w() const { return m_data[0]; }
+
+        float &r() { return m_data[3]; }
+        float &g() { return m_data[2]; }
+        float &b() { return m_data[1]; }
+        float &a() { return m_data[0]; }
+        const float &r() const { return m_data[3]; }
+        const float &g() const { return m_data[2]; }
+        const float &b() const { return m_data[1]; }
+        const float &a() const { return m_data[0]; }
+#else
         float &x();
         float &y();
         float &z();
@@ -35,6 +54,7 @@ namespace SWGL {
         const float &g() const;
         const float &b() const;
         const float &a() const;
+#endif
 
     public:
         float &operator[](int idx);
