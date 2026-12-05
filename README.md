@@ -86,7 +86,7 @@ cmake --build --preset host-static-debug
 ctest --preset host-static-debug
 ```
 
-This build uses the same GL1 engine with `qagame`, `cgame` and `ui` linked into the executable. The static VM dispatcher supports baseq3 and bypasses module DLLs and QVMs. It uses each module's normal shutdown and init calls on map restart. Module C statics live for the process lifetime. The desktop filesystem retains ZIP/PK3 support.
+This build uses the same GL1 engine with `qagame`, `cgame` and `ui` linked into the executable. The static VM dispatcher supports baseq3 and bypasses module DLLs and QVMs. It uses each module's normal shutdown and init calls on map restart. Module C statics live for the process lifetime. The desktop filesystem retains ZIP/PK3 support. Servers started by this preset use `sv_pure 0`, including when a map is launched from the menu.
 
 With the game archives already available, run these commands from the repository root. The asset script resolves a relative `-Destination` from the current PowerShell location.
 
