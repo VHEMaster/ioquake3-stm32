@@ -8,6 +8,7 @@ extern "C" {
 enum { BOARD_SWGL_WIDTH = 400, BOARD_SWGL_HEIGHT = 240 };
 
 void board_swgl_present(void);
+void board_swgl_stop(void);
 
 #ifdef __cplusplus
 }

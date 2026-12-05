@@ -5,6 +5,7 @@
 #include "board_console.h"
 #include "board_platform.h"
 #include "stm32h7xx_hal.h"
+#include "swgl_display.h"
 
 extern unsigned char __ioq3_data_start[], __ioq3_data_end[], __ioq3_data_load[];
 extern unsigned char __ioq3_bss_start[], __ioq3_bss_end[];
@@ -98,6 +99,7 @@ void Sys_Error(const char *format, ...)
     vsnprintf(board_game_error, sizeof(board_game_error), format, arguments);
     va_end(arguments);
     board_game_stage = BOARD_GAME_ERROR;
+    board_swgl_stop();
     board_console_error_line(board_game_error);
     game_halt();
 }
