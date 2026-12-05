@@ -3,6 +3,8 @@
 #ifdef IOQ3_BOARD_SMOKE
 #include "board_smoke.h"
 #else
+#include <stdio.h>
+#include "board_console.h"
 #include "board_platform.h"
 #include "board_startup.h"
 #include "stm32h747i_discovery.h"
@@ -25,6 +27,8 @@ static void board_require(int32_t status)
 {
     if (status != 0) {
         board_startup_status = status;
+        fprintf(stderr, "Startup failed at stage %d (status %ld)\n",
+                (int)board_startup_stage, (long)status);
         if (board_startup_stage > BOARD_STARTUP_LED) {
             BSP_LED_On(LED1);
         }
@@ -57,12 +61,19 @@ int main(void)
 
     board_startup_stage = BOARD_STARTUP_DISPLAY;
     board_require(board_display_init());
+    board_console_init();
+    puts("Hello World! This is ioquake3 project!");
 
     board_startup_stage = BOARD_STARTUP_INPUT;
     board_require(BSP_JOY_Init(JOY1, JOY_MODE_GPIO, JOY_ALL));
 
     board_startup_stage = BOARD_STARTUP_STORAGE;
     board_storage_status = board_storage_mount();
+    if (board_storage_status == FR_OK) {
+        puts("microSD mounted.");
+    } else {
+        fprintf(stderr, "microSD mount failed (FatFs status %d)\n", (int)board_storage_status);
+    }
 
     board_startup_stage = BOARD_STARTUP_RUNNING;
     for (;;) {

@@ -74,6 +74,8 @@ function(add_core core cpu fpu)
             set_property(SOURCE "${lcd}" APPEND PROPERTY COMPILE_DEFINITIONS DATA_IN_ExtSDRAM)
             target_sources(${target} PRIVATE
                 "${BOARD_DIR}/CM7/board_display.c"
+                "${BOARD_DIR}/CM7/board_console.c"
+                "${CUBE}/Utilities/Fonts/font16.c"
                 "${lcd}"
                 "${bsp}/stm32h747i_discovery_bus.c"
                 "${bsp}/../Components/nt35510/nt35510.c"
@@ -90,6 +92,7 @@ function(add_core core cpu fpu)
                 "${PROJECT_SOURCE_DIR}/Platform/FatFs/loose_files.c")
             target_include_directories(${target} PRIVATE
                 "${bsp}/../Components/Common"
+                "${CUBE}/Utilities/Fonts"
                 "${PROJECT_SOURCE_DIR}/Platform/FatFs")
             target_link_libraries(${target} PRIVATE fatfs-static)
         endif()
