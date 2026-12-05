@@ -16,6 +16,7 @@ ExternalProject_Add(ioq3-desktop
         -DBUILD_RENDERER_GL2=OFF
         -DBUILD_GAME_LIBRARIES=ON
         -DBUILD_GAME_QVMS=OFF
+        -DIOQ3_LOOSE_FILES=ON
         -DUSE_RENDERER_DLOPEN=OFF
         -DUSE_HTTP=OFF
         -DUSE_OPENAL=OFF
