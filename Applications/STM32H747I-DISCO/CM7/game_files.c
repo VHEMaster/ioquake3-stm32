@@ -255,9 +255,12 @@ static void list_directory(const char *directory, const char *relative,
 char **Sys_ListFiles(const char *directory, const char *extension, char *filter,
                      int *numfiles, qboolean wantsubs)
 {
+    *numfiles = 0;
+    if (!*directory) {
+        return NULL;
+    }
     char **list = Z_Malloc((FILE_LIST_LIMIT + 1) * sizeof(*list));
     qboolean directories = wantsubs;
-    *numfiles = 0;
     if (extension && strcmp(extension, "/") == 0) {
         directories = qtrue;
         extension = NULL;

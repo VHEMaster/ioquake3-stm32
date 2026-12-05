@@ -55,6 +55,7 @@ function(add_board_game target board_linker)
     # sections ahead of the catch-all .data/.bss rules.
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${board_linker}")
     file(READ "${board_linker}" script)
+    string(REPLACE "\r\n" "\n" script "${script}")
     string(REPLACE "MEMORY\n{" "MEMORY\n{\nVM_RAM (rw) : ORIGIN = 0xD0100000, LENGTH = 31M" script "${script}")
     string(REPLACE "MEMORY\n{" "MEMORY\n{\nGAME_FLASH (rx) : ORIGIN = 0x08120000, LENGTH = 896K" script "${script}")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
@@ -67,9 +68,10 @@ function(add_board_game target board_linker)
 
     target_sources(${target} PRIVATE
         "${BOARD_DIR}/CM7/game_system.c"
-        "${BOARD_DIR}/CM7/game_files.c"
-        "${BOARD_DIR}/CM7/swgl_display.c")
+        "${BOARD_DIR}/CM7/game_files.c")
     target_compile_definitions(${target} PRIVATE IOQ3_STM32_GAME)
+    # Console formatting, cvars and map data use floating-point stdio.
+    target_link_options(${target} PRIVATE "LINKER:-u,_printf_float" "LINKER:-u,_scanf_float")
     target_link_libraries(${target} PRIVATE ioq3-engine swgl-portable m)
     link_static_baseq3(${target})
 endfunction()

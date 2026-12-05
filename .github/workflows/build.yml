@@ -125,7 +125,20 @@ jobs:
       - uses: actions/checkout@v4
         with:
           lfs: false
-      - run: sudo apt-get update && sudo apt-get install -y ninja-build gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-dev libstdc++-arm-none-eabi-newlib
+      - name: Install Arm GNU Toolchain 13.2.Rel1
+        timeout-minutes: 6
+        run: |
+          cd "$RUNNER_TEMP"
+          package=arm-gnu-toolchain-13.2.rel1-x86_64-arm-none-eabi.tar.xz
+          release=https://developer.arm.com/-/media/Files/downloads/gnu/13.2.rel1/binrel
+          curl -fsSLO --retry 2 --connect-timeout 20 "$release/$package"
+          curl -fsSLO --retry 2 --connect-timeout 20 "$release/$package.sha256asc"
+          sha256sum --check "$package.sha256asc"
+          tar -xf "$package"
+          echo "$RUNNER_TEMP/${package%.tar.xz}/bin" >> "$GITHUB_PATH"
+          python3 -m venv "$RUNNER_TEMP/stm32-tools"
+          "$RUNNER_TEMP/stm32-tools/bin/pip" install --disable-pip-version-check ninja==1.11.1.4
+          echo "$RUNNER_TEMP/stm32-tools/bin" >> "$GITHUB_PATH"
       - run: python3 Tests/check_static_vm_arm_layout.py
       - run: cmake --preset stm32-debug
       - run: cmake --build --preset stm32-debug

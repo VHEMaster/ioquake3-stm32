@@ -1,7 +1,6 @@
 #include <cerrno>
 #include <cstddef>
 #include <cstdio>
-#include <cstring>
 
 extern "C" {
 #include "board_console.h"
@@ -11,46 +10,17 @@ extern "C" {
 #include "OpenGL.h"
 #include "Portable.h"
 #include "stm32h7xx.h"
+#include "swgl_display.h"
 
 namespace {
-    constexpr unsigned int width = 400;
-    constexpr unsigned int height = 240;
+    constexpr unsigned int width = BOARD_SWGL_WIDTH;
+    constexpr unsigned int height = BOARD_SWGL_HEIGHT;
     constexpr unsigned int scale = 2;
     constexpr unsigned int frameMilliseconds = 33;
     static_assert(width * scale == 800 && height * scale == 480);
 
     bool heapReady;
     std::size_t heapUsed;
-
-    uint16_t rgb565(uint32_t color) {
-        return static_cast<uint16_t>(((color >> 8) & 0xf800U) |
-                                     ((color >> 5) & 0x07e0U) |
-                                     ((color >> 3) & 0x001fU));
-    }
-
-    void present() {
-        int stride;
-        const unsigned int *source = swgl_present(&stride);
-        if (!source) {
-            return;
-        }
-
-        uint16_t scanline[width * scale];
-        auto *destination = reinterpret_cast<uint8_t *>(board_framebuffer.pixels);
-        for (unsigned int y = 0; y < height; y++) {
-            const unsigned int *row = source + (height - 1U - y) * stride;
-            for (unsigned int x = 0; x < width; x++) {
-                const uint16_t color = rgb565(row[x]);
-                scanline[x * scale] = color;
-                scanline[x * scale + 1U] = color;
-            }
-            for (unsigned int repeat = 0; repeat < scale; repeat++) {
-                std::memcpy(destination, scanline, sizeof(scanline));
-                destination += board_framebuffer.pitch_bytes;
-            }
-        }
-        __DSB();
-    }
 }
 
 extern "C" void *_sbrk(std::ptrdiff_t increment) {
@@ -105,7 +75,7 @@ extern "C" void board_swgl_demo(void) {
         glDrv_glColor3f(0.30f, 0.50f, 1.0f);
         glDrv_glVertex2f(0.0f, 0.32f);
         glDrv_glEnd();
-        present();
+        board_swgl_present();
 
         while (board_milliseconds() - frameStart < frameMilliseconds) {
             __WFI();
