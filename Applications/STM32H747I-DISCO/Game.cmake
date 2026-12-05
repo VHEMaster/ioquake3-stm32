@@ -85,6 +85,7 @@ function(add_board_game target board_linker)
     file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/ioq3-game.ld" CONTENT "${script}" @ONLY)
 
     target_sources(${target} PRIVATE
+        "${BOARD_DIR}/CM7/board_buttons.c"
         "${BOARD_DIR}/CM7/game_system.c"
         "${BOARD_DIR}/CM7/game_files.c")
     target_compile_definitions(${target} PRIVATE IOQ3_STM32_GAME)
