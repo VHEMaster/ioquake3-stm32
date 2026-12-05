@@ -12,10 +12,12 @@
 #define CONSOLE_MARGIN 8U
 #define CONSOLE_TAB_WIDTH 4U
 #define CONSOLE_FOREGROUND 0xFFFFU
+#define CONSOLE_ERROR_FOREGROUND 0xFD20U
 #define CONSOLE_DMA_TIMEOUT_MS 20U
 
 static bool console_active;
 static bool console_dma_ready;
+static bool console_line_started;
 static uint32_t cursor_column;
 static uint32_t cursor_row;
 static uint32_t console_columns;
@@ -79,6 +81,7 @@ static void console_scroll(uint32_t rows)
 static void console_newline(void)
 {
     cursor_column = 0U;
+    console_line_started = false;
     if (++cursor_row < console_rows) {
         return;
     }
@@ -87,7 +90,7 @@ static void console_newline(void)
     console_scroll(cursor_row);
 }
 
-static void console_putchar(unsigned char ch)
+static void console_putchar(unsigned char ch, uint16_t color)
 {
     if (cursor_column == console_columns) {
         console_newline();
@@ -106,10 +109,11 @@ static void console_putchar(unsigned char ch)
         const uint8_t *bits = glyph + row * row_bytes;
         for (uint32_t column = 0U; column < Font16.Width; column++) {
             pixels[column] = (bits[column / 8U] & (0x80U >> (column % 8U))) != 0U
-                ? CONSOLE_FOREGROUND : 0U;
+                ? color : 0U;
         }
     }
     cursor_column++;
+    console_line_started = true;
 }
 
 void board_console_init(void)
@@ -118,6 +122,7 @@ void board_console_init(void)
     console_rows = (board_framebuffer.height - 2U * CONSOLE_MARGIN) / Font16.Height;
     cursor_column = 0U;
     cursor_row = 0U;
+    console_line_started = false;
     console_dma_ready = console_dma_init();
 
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -130,7 +135,7 @@ void board_console_stop(void)
     console_active = false;
 }
 
-void board_console_write(const char *text, size_t length)
+static void console_write(const char *text, size_t length, uint16_t color)
 {
     if (!console_active) {
         return;
@@ -148,18 +153,48 @@ void board_console_write(const char *text, size_t length)
         case '\t': {
             uint32_t spaces = CONSOLE_TAB_WIDTH - cursor_column % CONSOLE_TAB_WIDTH;
             while (spaces-- != 0U) {
-                console_putchar(' ');
+                console_putchar(' ', color);
             }
             break;
         }
         default:
             if (ch >= ' ') {
-                console_putchar(ch);
+                console_putchar(ch, color);
             }
             break;
         }
     }
     __DSB();
+}
+
+void board_console_write(const char *text, size_t length)
+{
+    console_write(text, length, CONSOLE_FOREGROUND);
+}
+
+void board_console_write_error(const char *text, size_t length)
+{
+    console_write(text, length, CONSOLE_ERROR_FOREGROUND);
+}
+
+void board_console_error_line(const char *text)
+{
+    if (console_rows == 0U) {
+        return;
+    }
+
+    if (!console_active) {
+        console_active = true;
+        cursor_column = 0U;
+        cursor_row = console_rows - 1U;
+        memset(console_line(CONSOLE_MARGIN + cursor_row * Font16.Height), 0,
+               (size_t)Font16.Height * board_framebuffer.pitch_bytes);
+    } else if (console_line_started) {
+        console_newline();
+    }
+
+    board_console_write_error(text, strlen(text));
+    board_console_write_error("\n", 1U);
 }
 
 #ifndef IOQ3_STM32_GAME
@@ -170,7 +205,11 @@ ssize_t _write(int fd, const void *buffer, size_t length)
         return -1;
     }
 
-    board_console_write(buffer, length);
+    if (fd == STDERR_FILENO) {
+        board_console_write_error(buffer, length);
+    } else {
+        board_console_write(buffer, length);
+    }
     return (ssize_t)length;
 }
 #endif

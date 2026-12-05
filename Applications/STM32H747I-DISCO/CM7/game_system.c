@@ -99,8 +99,7 @@ void Sys_Error(const char *format, ...)
     vsnprintf(board_game_error, sizeof(board_game_error), format, arguments);
     va_end(arguments);
     board_game_stage = BOARD_GAME_ERROR;
-    board_console_init();
-    fprintf(stderr, "ioquake3: %s\n", board_game_error);
+    board_console_error_line(board_game_error);
     game_halt();
 }
 

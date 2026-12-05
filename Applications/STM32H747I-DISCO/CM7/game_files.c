@@ -109,8 +109,12 @@ ssize_t _read(int fd, void *buffer, size_t length)
 
 ssize_t _write(int fd, const void *buffer, size_t length)
 {
-    if (fd == STDOUT_FILENO || fd == STDERR_FILENO) {
+    if (fd == STDOUT_FILENO) {
         board_console_write(buffer, length);
+        return (ssize_t)length;
+    }
+    if (fd == STDERR_FILENO) {
+        board_console_write_error(buffer, length);
         return (ssize_t)length;
     }
 
