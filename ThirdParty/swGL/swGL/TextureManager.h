@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 // TODO: Refactor this "manager" as it "manages" way too much stuff :D
+#include <cstdint>
 #include <map>
 #include <deque>
 #include <array>
@@ -25,6 +26,9 @@ namespace SWGL {
     using TextureDataPtr = std::shared_ptr<TextureData>;
     using TexturePixels = std::vector<unsigned int>;
     using SamplerMethod = ARGBColor(*)(const TextureMipMap &, const TextureParameter &, const TextureCoordinates &);
+
+    using PackedSamplerMethod = uint32_t(*)(const TextureMipMap &, const TextureParameter &, const TextureCoordinates &);
+    PackedSamplerMethod packedSamplerFor(SamplerMethod sampler);
 
     ARGBColor sampleTexelsNearest(const TextureMipMap &mip, const TextureParameter &params, const TextureCoordinates &coords);
     ARGBColor sampleTexelsLinear(const TextureMipMap &mip, const TextureParameter &params, const TextureCoordinates &coords);

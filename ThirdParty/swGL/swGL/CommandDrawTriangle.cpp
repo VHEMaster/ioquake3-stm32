@@ -406,6 +406,15 @@ namespace SWGL {
                 }
             }
 
+#ifdef SWGL_STM32_TOP_DOWN
+            const bool replace2D = !loadColor && !alphaTest && textureCount == 1 &&
+                textures[0].state->is2D && textures[0].state->texEnv.mode == GL_REPLACE;
+            const auto replaceFormat = replace2D ? textures[0].state->texData->format : TextureBaseFormat::Alpha;
+            const bool canReplacePacked = replaceFormat != TextureBaseFormat::Alpha;
+            const bool preservePrimaryAlpha = replaceFormat == TextureBaseFormat::RGB ||
+                replaceFormat == TextureBaseFormat::Luminance;
+#endif
+
             const int width = drawBuffer.getWidth();
             const int column = minX - drawBuffer.getMinX();
             uint32_t rowE0 = e0.start, rowE1 = e1.start, rowE2 = e2.start;
@@ -505,6 +514,31 @@ namespace SWGL {
                         }
                         samples[unit] = texture.texData->selectMipMaps(texture.texParams, quad);
                     }
+
+#ifdef SWGL_STM32_TOP_DOWN
+                    if (canReplacePacked && !samples[0].second) {
+
+                        if (const auto samplePacked = packedSamplerFor(samples[0].sampler)) {
+
+                            const auto &params = textures[0].state->texParams;
+                            const float dAlpha = preservePrimaryAlpha ? alpha.quadDelta(sampleX, sampleY) : 0.0f;
+                            for (unsigned pixel = 0; pixel < 4; ++pixel) {
+
+                                if (visible & (1u << pixel)) {
+
+                                    auto *row = pixel & 2 ? topColor : bottomColor;
+                                    auto texel = samplePacked(*samples[0].first, params, coordinates[0][pixel]);
+                                    if (preservePrimaryAlpha) {
+                                        const uint32_t a = packColorChannel(alpha.at(dAlpha, pixel) * w[pixel]);
+                                        texel = (texel & 0x00ffffff) | (a << 24);
+                                    }
+                                    row[x - minX + (pixel & 1)] = texel;
+                                }
+                            }
+                            continue;
+                        }
+                    }
+#endif
 
                     const float dAlpha = alpha.quadDelta(sampleX, sampleY);
                     const float dRed = red.colorDelta(sampleX, sampleY);

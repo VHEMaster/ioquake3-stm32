@@ -26,14 +26,14 @@ namespace SWGL {
         };
     }
 
-    ARGBColor sampleTexelsNearest(const TextureMipMap &mip, const TextureParameter &params, const TextureCoordinates &coords) {
+    static uint32_t sampleNearestPacked(const TextureMipMap &mip, const TextureParameter &params, const TextureCoordinates &coords) {
 
         const int x = wrapTexel(floorToInt(coords.s * mip.width), mip.width - 1, params.wrappingModeS);
         const int y = wrapTexel(floorToInt(coords.t * mip.height), mip.height - 1, params.wrappingModeT);
-        return unpackColor(mip.pixel[y * mip.width + x]);
+        return mip.pixel[y * mip.width + x];
     }
 
-    static INLINED ARGBColor filterLinear(const TextureMipMap &mip, const TextureCoordinates &coords, GLenum wrapS, GLenum wrapT) {
+    static INLINED uint32_t filterLinear(const TextureMipMap &mip, const TextureCoordinates &coords, GLenum wrapS, GLenum wrapT) {
 
         const float u = multiplyAdd(coords.s, mip.width, -0.5f);
         const float v = multiplyAdd(coords.t, mip.height, -0.5f);
@@ -61,18 +61,34 @@ namespace SWGL {
                             (((p01 >> 8) & mask) * w01) + (((p11 >> 8) & mask) * w11);
         const uint32_t rb = ((p00 & mask) * w00) + ((p10 & mask) * w10) +
                             ((p01 & mask) * w01) + ((p11 & mask) * w11);
-        constexpr float normalize = 1.0f / 255.0f;
-        return {
-            (ag >> 24) * normalize,
-            (rb >> 24) * normalize,
-            ((ag >> 8) & 0xff) * normalize,
-            ((rb >> 8) & 0xff) * normalize
-        };
+        return (ag & 0xff000000) | ((rb >> 8) & 0x00ff0000) |
+               (ag & 0x0000ff00) | ((rb >> 8) & 0x000000ff);
+    }
+
+    static uint32_t sampleLinearPacked(const TextureMipMap &mip, const TextureParameter &params, const TextureCoordinates &coords) {
+
+        return filterLinear(mip, coords, params.wrappingModeS, params.wrappingModeT);
+    }
+
+    ARGBColor sampleTexelsNearest(const TextureMipMap &mip, const TextureParameter &params, const TextureCoordinates &coords) {
+
+        return unpackColor(sampleNearestPacked(mip, params, coords));
     }
 
     ARGBColor sampleTexelsLinear(const TextureMipMap &mip, const TextureParameter &params, const TextureCoordinates &coords) {
 
-        return filterLinear(mip, coords, params.wrappingModeS, params.wrappingModeT);
+        return unpackColor(sampleLinearPacked(mip, params, coords));
+    }
+
+    PackedSamplerMethod packedSamplerFor(SamplerMethod sampler) {
+
+        if (sampler == &sampleTexelsNearest) {
+            return &sampleNearestPacked;
+        }
+        if (sampler == &sampleTexelsLinear) {
+            return &sampleLinearPacked;
+        }
+        return nullptr;
     }
 
     TextureSampling TextureData2D::selectMipMaps(const TextureParameter &params, const TextureCoordinates *quad) const {
@@ -148,6 +164,6 @@ namespace SWGL {
             scale = 0.5f / az;
         }
 
-        return filterLinear(mips[0][face], {multiplyAdd(s, scale, 0.5f), multiplyAdd(t, scale, 0.5f), 0.0f}, GL_CLAMP, GL_CLAMP);
+        return unpackColor(filterLinear(mips[0][face], {multiplyAdd(s, scale, 0.5f), multiplyAdd(t, scale, 0.5f), 0.0f}, GL_CLAMP, GL_CLAMP));
     }
 }
