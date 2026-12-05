@@ -4,3 +4,7 @@
 /.vscode/*.local.json
 *.user
 *.log
+
+# Local game assets
+*.pk3
+/datapack/*.zip

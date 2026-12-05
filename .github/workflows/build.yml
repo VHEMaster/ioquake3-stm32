@@ -25,24 +25,32 @@ jobs:
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
-        with:
-          lfs: false
-      - name: Check relative asset destination
+      - name: Check PK3 preparation and relative destination
         shell: powershell
         run: |
           $prepareAssets = (Resolve-Path 'Scripts/Prepare-Assets.ps1').Path
           $testRoot = Join-Path $env:RUNNER_TEMP 'prepare-assets'
           $shellDir = Join-Path $testRoot 'shell'
           $processDir = Join-Path $testRoot 'process'
-          New-Item -ItemType Directory -Path $shellDir, $processDir -Force | Out-Null
-          Set-Content -LiteralPath (Join-Path $testRoot 'default.cfg') -Value '// asset path test'
-          Compress-Archive -LiteralPath (Join-Path $testRoot 'default.cfg') -DestinationPath (Join-Path $testRoot 'baseq3.zip')
+          $baseq3 = Join-Path $testRoot 'baseq3'
+          $fixture = Join-Path $testRoot 'default.cfg'
+          New-Item -ItemType Directory -Path $shellDir, $processDir, $baseq3 -Force | Out-Null
+          foreach ($pack in @('pak1', 'pak0')) {
+            $zip = Join-Path $testRoot "$pack.zip"
+            Set-Content -LiteralPath $fixture -Value $pack
+            Compress-Archive -LiteralPath $fixture -DestinationPath $zip
+            Move-Item -LiteralPath $zip -Destination (Join-Path $baseq3 "$pack.pk3") -Force
+          }
 
           Set-Location -LiteralPath $shellDir
           [System.Environment]::CurrentDirectory = $processDir
           & $prepareAssets -Source $testRoot -Destination 'build/Debug' -BaseOnly
-          if (-not (Test-Path -LiteralPath (Join-Path $shellDir 'build/Debug/baseq3/default.cfg'))) {
+          $config = Join-Path $shellDir 'build/Debug/baseq3/default.cfg'
+          if (-not (Test-Path -LiteralPath $config)) {
             throw 'Asset destination did not resolve relative to the PowerShell location'
+          }
+          if ((Get-Content -LiteralPath $config -Raw).Trim() -ne 'pak1') {
+            throw 'The later PK3 did not override the file from pak0'
           }
           if (Test-Path -LiteralPath (Join-Path $processDir 'build')) {
             throw 'Asset preparation wrote to the process working directory'
@@ -105,8 +113,6 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-        with:
-          lfs: false
       - run: sudo apt-get update && sudo apt-get install -y ninja-build libsdl2-dev
       - run: cmake --preset host-debug
       - run: cmake --build --preset host-debug
@@ -123,8 +129,6 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-        with:
-          lfs: false
       - name: Install Arm GNU Toolchain 13.2.Rel1
         timeout-minutes: 6
         run: |

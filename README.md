@@ -14,26 +14,23 @@ Applications/     Desktop and STM32H747I-DISCO (CM7/CM4)
 Tests/            host tests
 Scripts/          PowerShell asset and programming tools
 Documentation/    architecture, assets, middleware
-datapack/         baseq3.zip and missionpack.zip (Git LFS)
+datapack/         local PK3 input for baseq3 and missionpack
 cmake/            ARM GCC toolchain
 .vscode/          build tasks and debugger configurations
 ```
 
 There are no Git submodules. The source folders are normal tracked Git files. Keep the separately vendored FatFs, FreeRTOS and LwIP instead of Cube middleware duplicates.
 
-## 1. Clone without downloading the game assets
+## 1. Clone the repository
 
 Windows PowerShell:
 
 ```powershell
-$env:GIT_LFS_SKIP_SMUDGE = '1'
-git clone https://github.com/VHEMaster/ioquake3-stm32.git
-Remove-Item Env:GIT_LFS_SKIP_SMUDGE
+git clone --branch dev/ai/project-infrastructure-current https://github.com/VHEMaster/ioquake3-stm32.git
 cd ioquake3-stm32
-git switch dev/ai/project-infrastructure-current
 ```
 
-Git LFS is only needed when you explicitly want the data archives.
+Game data comes from your own Quake III Arena and optional Team Arena installations. See [Prepare game data](#3-prepare-game-data-and-run-on-pc).
 
 ## 2. Windows desktop tools
 
@@ -42,7 +39,7 @@ Install:
 - [Visual Studio 2022 Build Tools](https://visualstudio.microsoft.com/downloads/) with Desktop development with C++ (MSVC x64 compiler, MASM and Windows SDK).
 - [CMake](https://cmake.org/download/) 3.25 or newer.
 - [Ninja](https://ninja-build.org/) on PATH.
-- Git and optionally Git LFS.
+- Git.
 
 Open **x64 Native Tools Command Prompt for VS 2022** or Developer PowerShell with x64 MSVC activated. Confirm `cl`, `cmake --version` and `ninja --version` are available. Open the repo with `code .` from that shell. Install the recommended C/C++ and CMake Tools extensions.
 
@@ -67,12 +64,25 @@ The latter builds the Windows swGL library and reference OpenGL32.dll in build/h
 
 ## 3. Prepare game data and run on PC
 
-If your local checkout already contains the actual ZIPs, skip LFS pull. Otherwise explicitly download them:
+Copy the original `.pk3` files, including installed patch packs, from your game installation:
+
+| Installation files | Local input directory |
+| --- | --- |
+| Quake III Arena `baseq3/*.pk3` | `datapack/baseq3/` |
+| Team Arena `missionpack/*.pk3` | `datapack/missionpack/` |
+
+Keep the original filenames. The script extracts the packs in filename order
+so later packs override files from earlier packs. It writes loose files to
+`baseq3/` and `missionpack/` under the destination and preserves `appdata/`.
+
+From the repository root, prepare Quake III Arena for the desktop build:
 
 ```powershell
-git lfs pull --include="datapack/*.zip"
-.\Scripts\Prepare-Assets.ps1 -Destination build/host-debug/desktop/Debug
+.\Scripts\Prepare-Assets.ps1 -BaseOnly -Destination build/host-debug/desktop/Debug
 ```
+
+Omit `-BaseOnly` to prepare both games. To use a different input folder, pass
+`-Source` a directory with the same `baseq3/` and `missionpack/` layout.
 
 Select **Desktop baseq3 (Debug)** or **Desktop missionpack (Debug)** in VS Code Run and Debug and press F5. The launch configurations select native game DLLs and non-pure local play, with writable files under appdata. The reference build permits loose files via a dedicated option; it still contains the ZIP loader and QVM interpreter. It is not compatible with all pure-server workflows.
 
@@ -92,7 +102,7 @@ This build uses the same GL1 engine with `qagame`, `cgame` and `ui` linked into 
 
 The STM32 linker fragments for a future static game build require a `VM_RAM` region and a `FLASH` region. Include `static-baseq3-vm-data.ld` and `static-baseq3-vm-bss.ld` inside the firmware's `SECTIONS`, before the ordinary `.data` and `.bss` rules. The firmware reset path uses the flash load addresses directly. The current CM7 collision probe has no game VM. The desktop filesystem retains ZIP/PK3 support. Servers started by this preset use `sv_pure 0`, including when a map is launched from the menu.
 
-With the game archives already available, run these commands from the repository root. The asset script resolves a relative `-Destination` from the current PowerShell location.
+With your PK3 files in `datapack/baseq3/`, run these commands from the repository root. The asset script resolves a relative `-Destination` from the current PowerShell location.
 
 ```powershell
 .\Scripts\Prepare-Assets.ps1 -BaseOnly -Destination build/host-static-debug/desktop/Debug
@@ -180,7 +190,7 @@ cmake --preset stm32-game
 cmake --build --preset stm32-game
 ```
 
-Put the extracted game data in `ioquake3/baseq3` on the FAT microSD. The port needs `default.cfg`, the game assets, and the map selected by the server or the default local map `maps/q3dm17.bsp`. Use the already prepared baseq3 data from the desktop port or the board map probe.
+Put the extracted game data in `ioquake3/baseq3` on the FAT microSD. The port needs `default.cfg`, the game assets, and the map selected by the server or the default local map `maps/q3dm17.bsp`. Use the [microSD preparation command](#5-sd-card-layout) or copy the loose baseq3 data prepared for the desktop build.
 
 Both CM7 game presets use a 512 KiB stack in AXI SRAM for the large ioquake3 map-loading workspaces.
 
@@ -286,16 +296,16 @@ SD:/
   ioquake3/
     appdata/
     baseq3/
-    missionpack/
+    missionpack/  (optional)
 ```
 
 The game folders contain extracted assets (not PK3 files). The CM7 client reads and writes `ioquake3/appdata/baseq3/q3config.cfg` on the microSD. The STM32 build uses a 14 MiB hunk and a 2 MiB zone when loading configurations from this directory.
 
 ```powershell
-.\Scripts\Prepare-Assets.ps1 -Destination E:\ioquake3
+.\Scripts\Prepare-Assets.ps1 -BaseOnly -Destination E:\ioquake3
 ```
 
-Replace E: with the actual SD card drive. The script does not automatically retrieve LFS content. No assets are included in compiled firmware.
+Replace `E:` with the actual SD card drive. Use your local `datapack/baseq3/` input. The firmware reads the extracted files from the SD card.
 
 ## 6. Vendor drivers
 
