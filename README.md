@@ -184,6 +184,8 @@ Put the extracted game data in `ioquake3/baseq3` on the FAT microSD. The port ne
 
 Both CM7 game presets use a 512 KiB stack in AXI SRAM for the large ioquake3 map-loading workspaces.
 
+CM7 enables I-cache and D-cache after initializing the external memory and its MPU regions. The first 1 MiB of SDRAM holds the LCD framebuffer and is non-cacheable for LTDC and DMA2D. The remaining SDRAM uses write-back caching for game data. QSPI is cacheable and read-only, with instruction execution enabled in the first 8 MiB in the XIP preset.
+
 Debug or program `build/stm32-game/ioq3-CM7.elf` with ST-LINK through AP0. The ELF uses flash in both banks and leaves the first 128 KiB sector of bank 2 for the current CM4 image. Use the ELF with sector erase so the programmer skips that sector. Option bytes stay at their existing settings.
 
 The firmware shows the LCD console during initialization, starts a local server and automatically runs `devmap pro-q3dm13`. swGL renders at 400 × 240 and presents on the 800 × 480 LCD. Input, audio, cinematics, bots and external networking are disabled in this build. Check `board_game_stage == BOARD_GAME_PLAYING` and an increasing `board_game_frames` in CubeIDE. On an engine error, inspect `board_game_error` or read the message on the LCD.

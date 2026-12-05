@@ -1,15 +1,15 @@
 #include <string.h>
 #include "board_platform.h"
+#include "board_startup.h"
 #include "stm32h747i_discovery_lcd.h"
 #include "stm32h747i_discovery_sdram.h"
 
 #define LCD_INSTANCE 0U
-#define FRAMEBUFFER_RESERVATION (1024U * 1024U)
 #define FRAMEBUFFER_PITCH (LCD_DEFAULT_WIDTH * sizeof(uint16_t))
 #define FRAMEBUFFER_BYTES (LCD_DEFAULT_HEIGHT * FRAMEBUFFER_PITCH)
 
-typedef char framebuffer_must_fit[(FRAMEBUFFER_BYTES <= FRAMEBUFFER_RESERVATION &&
-                                    FRAMEBUFFER_RESERVATION < SDRAM_DEVICE_SIZE &&
+typedef char framebuffer_must_fit[(FRAMEBUFFER_BYTES <= BOARD_FRAMEBUFFER_RESERVATION &&
+                                    BOARD_FRAMEBUFFER_RESERVATION < SDRAM_DEVICE_SIZE &&
                                     LCD_LAYER_0_ADDRESS == SDRAM_DEVICE_ADDR) ? 1 : -1];
 
 const board_framebuffer_t board_framebuffer = {
@@ -20,8 +20,8 @@ const board_framebuffer_t board_framebuffer = {
 };
 
 const board_memory_span_t board_game_memory = {
-    .base = (void *)(SDRAM_DEVICE_ADDR + FRAMEBUFFER_RESERVATION),
-    .size = SDRAM_DEVICE_SIZE - FRAMEBUFFER_RESERVATION
+    .base = (void *)(SDRAM_DEVICE_ADDR + BOARD_FRAMEBUFFER_RESERVATION),
+    .size = SDRAM_DEVICE_SIZE - BOARD_FRAMEBUFFER_RESERVATION
 };
 
 int32_t board_display_init(void)

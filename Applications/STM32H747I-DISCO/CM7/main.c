@@ -51,7 +51,6 @@ static void board_require(int32_t status)
 
 int main(void)
 {
-    SCB_EnableICache();
 #ifdef IOQ3_BOARD_SMOKE
     board_smoke_run();
     return 0;
@@ -67,6 +66,7 @@ int main(void)
 
     board_startup_stage = BOARD_STARTUP_MEMORY;
     board_require(board_memory_init());
+    SCB_EnableICache();
     SCB_EnableDCache();
 
     board_startup_stage = BOARD_STARTUP_DISPLAY;

@@ -67,6 +67,7 @@ void board_smoke_run(void)
         BSP_LED_On(LED1);
         board_smoke_stop(memory_status);
     }
+    SCB_EnableICache();
     SCB_EnableDCache();
     board_storage_probe();
 #else

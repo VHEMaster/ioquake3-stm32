@@ -16,20 +16,36 @@ volatile struct {
 } board_smoke_memory_failure;
 #endif
 
+enum board_memory_cache_policy {
+    BOARD_MEMORY_NON_CACHEABLE,
+    BOARD_MEMORY_WRITE_THROUGH,
+    BOARD_MEMORY_WRITE_BACK
+};
+
+/* Higher MPU region numbers override the enclosing region. */
+#define SDRAM_MPU_REGION MPU_REGION_NUMBER0
+#define QSPI_MPU_REGION MPU_REGION_NUMBER1
+#define FRAMEBUFFER_MPU_REGION MPU_REGION_NUMBER2
+#define QSPI_XIP_MPU_REGION MPU_REGION_NUMBER3
+
 static void board_memory_region(uint8_t region, uint32_t address, uint8_t size,
-                                uint8_t access)
+                                uint8_t access, uint8_t disable_execute,
+                                enum board_memory_cache_policy policy)
 {
     MPU_Region_InitTypeDef config = {
         .Enable = MPU_REGION_ENABLE,
         .Number = region,
         .BaseAddress = address,
         .Size = size,
-        .TypeExtField = MPU_TEX_LEVEL1,
+        .TypeExtField = policy == BOARD_MEMORY_WRITE_THROUGH ? MPU_TEX_LEVEL0 : MPU_TEX_LEVEL1,
         .AccessPermission = access,
-        .DisableExec = MPU_INSTRUCTION_ACCESS_DISABLE,
-        .IsShareable = MPU_ACCESS_SHAREABLE,
-        .IsCacheable = MPU_ACCESS_NOT_CACHEABLE,
-        .IsBufferable = MPU_ACCESS_NOT_BUFFERABLE
+        .DisableExec = disable_execute,
+        .IsShareable = policy == BOARD_MEMORY_NON_CACHEABLE ?
+                       MPU_ACCESS_SHAREABLE : MPU_ACCESS_NOT_SHAREABLE,
+        .IsCacheable = policy == BOARD_MEMORY_NON_CACHEABLE ?
+                       MPU_ACCESS_NOT_CACHEABLE : MPU_ACCESS_CACHEABLE,
+        .IsBufferable = policy == BOARD_MEMORY_WRITE_BACK ?
+                        MPU_ACCESS_BUFFERABLE : MPU_ACCESS_NOT_BUFFERABLE
     };
 
     __DSB();
@@ -82,29 +98,6 @@ static int32_t board_sdram_check(uint32_t pattern)
 
 #endif
 
-#ifdef IOQ3_STM32_GAME_XIP
-static void board_qspi_enable_execute(void)
-{
-    MPU_Region_InitTypeDef config = {
-        .Enable = MPU_REGION_ENABLE,
-        .Number = MPU_REGION_NUMBER2,
-        .BaseAddress = QSPI_BASE_ADDRESS,
-        .Size = MPU_REGION_SIZE_8MB,
-        .TypeExtField = MPU_TEX_LEVEL0,
-        .AccessPermission = MPU_REGION_PRIV_RO_URO,
-        .DisableExec = MPU_INSTRUCTION_ACCESS_ENABLE,
-        .IsShareable = MPU_ACCESS_NOT_SHAREABLE,
-        .IsCacheable = MPU_ACCESS_CACHEABLE,
-        .IsBufferable = MPU_ACCESS_NOT_BUFFERABLE
-    };
-
-    __DSB();
-    HAL_MPU_ConfigRegion(&config);
-    __DSB();
-    __ISB();
-}
-#endif
-
 static int32_t board_qspi_init(void)
 {
 #ifdef IOQ3_BOARD_SMOKE
@@ -153,10 +146,13 @@ static int32_t board_qspi_init(void)
     if (status != BSP_ERROR_NONE) {
         return status;
     }
-    board_memory_region(MPU_REGION_NUMBER1, QSPI_BASE_ADDRESS, MPU_REGION_SIZE_128MB,
-                        MPU_REGION_PRIV_RO_URO);
+    board_memory_region(QSPI_MPU_REGION, QSPI_BASE_ADDRESS, MPU_REGION_SIZE_128MB,
+                        MPU_REGION_PRIV_RO_URO, MPU_INSTRUCTION_ACCESS_DISABLE,
+                        BOARD_MEMORY_WRITE_THROUGH);
 #ifdef IOQ3_STM32_GAME_XIP
-    board_qspi_enable_execute();
+    board_memory_region(QSPI_XIP_MPU_REGION, QSPI_BASE_ADDRESS, MPU_REGION_SIZE_8MB,
+                        MPU_REGION_PRIV_RO_URO, MPU_INSTRUCTION_ACCESS_ENABLE,
+                        BOARD_MEMORY_WRITE_THROUGH);
 #endif
 
 #ifdef IOQ3_BOARD_SMOKE
@@ -186,10 +182,12 @@ int32_t board_memory_init(void)
     };
 
     HAL_MPU_Disable();
-    board_memory_region(MPU_REGION_NUMBER0, SDRAM_DEVICE_ADDR, MPU_REGION_SIZE_32MB,
-                        MPU_REGION_NO_ACCESS);
-    board_memory_region(MPU_REGION_NUMBER1, QSPI_BASE_ADDRESS, MPU_REGION_SIZE_128MB,
-                        MPU_REGION_NO_ACCESS);
+    board_memory_region(SDRAM_MPU_REGION, SDRAM_DEVICE_ADDR, MPU_REGION_SIZE_32MB,
+                        MPU_REGION_NO_ACCESS, MPU_INSTRUCTION_ACCESS_DISABLE,
+                        BOARD_MEMORY_NON_CACHEABLE);
+    board_memory_region(QSPI_MPU_REGION, QSPI_BASE_ADDRESS, MPU_REGION_SIZE_128MB,
+                        MPU_REGION_NO_ACCESS, MPU_INSTRUCTION_ACCESS_DISABLE,
+                        BOARD_MEMORY_NON_CACHEABLE);
     HAL_MPU_Enable(MPU_PRIVILEGED_DEFAULT);
 
 #ifdef IOQ3_BOARD_SMOKE
@@ -207,8 +205,13 @@ int32_t board_memory_init(void)
     if (status != BSP_ERROR_NONE) {
         return status;
     }
-    board_memory_region(MPU_REGION_NUMBER0, SDRAM_DEVICE_ADDR, MPU_REGION_SIZE_32MB,
-                        MPU_REGION_FULL_ACCESS);
+    // LTDC and DMA2D share the framebuffer with the CPU.
+    board_memory_region(FRAMEBUFFER_MPU_REGION, SDRAM_DEVICE_ADDR, BOARD_FRAMEBUFFER_MPU_SIZE,
+                        MPU_REGION_FULL_ACCESS, MPU_INSTRUCTION_ACCESS_DISABLE,
+                        BOARD_MEMORY_NON_CACHEABLE);
+    board_memory_region(SDRAM_MPU_REGION, SDRAM_DEVICE_ADDR, MPU_REGION_SIZE_32MB,
+                        MPU_REGION_FULL_ACCESS, MPU_INSTRUCTION_ACCESS_DISABLE,
+                        BOARD_MEMORY_WRITE_BACK);
 
 #ifdef IOQ3_BOARD_SMOKE
     board_smoke_stage = BOARD_SMOKE_SDRAM_CHECK;
