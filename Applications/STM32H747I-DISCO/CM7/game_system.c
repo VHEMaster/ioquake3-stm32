@@ -39,8 +39,10 @@ void board_game_run(void)
 {
 #ifdef IOQ3_STM32_GAME_XIP
     extern const volatile uint32_t __ioq3_xip_magic;
-    if (__ioq3_xip_magic != 0x33514F49U) {
-        Sys_Error("ioquake3 QSPI image missing. Program ioq3-CM7.hex.");
+    const uint32_t magic = __ioq3_xip_magic;
+    if (magic != 0x33514F49U) {
+        Sys_Error("QSPI signature at 0x90000000: read 0x%08lX, expected 0x33514F49.",
+                  (unsigned long)magic);
     }
 #endif
     char command[] =

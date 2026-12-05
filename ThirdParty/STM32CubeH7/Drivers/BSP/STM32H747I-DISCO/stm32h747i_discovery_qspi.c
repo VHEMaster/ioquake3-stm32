@@ -983,7 +983,7 @@ static int32_t QSPI_ResetMemory(uint32_t Instance)
 
 /**
   * @brief  This function configure the dummy cycles on memory side.
-  *         Dummy cycle bit locate in Configuration Register[7:6]
+  *         Dummy cycle field is in Volatile Configuration Register[7:4]
   * @param  Instance  QSPI instance
   * @retval BSP status
   */
@@ -993,12 +993,12 @@ static int32_t QSPI_DummyCyclesCfg(uint32_t Instance)
     QSPI_CommandTypeDef s_command;
   uint16_t reg=0;
 
-  /* Initialize the read volatile configuration register command */
-  s_command.InstructionMode   = QSPI_INSTRUCTION_4_LINES;
+  /* Both dies are in SPI mode after QSPI_ResetMemory. */
+  s_command.InstructionMode   = QSPI_INSTRUCTION_1_LINE;
   s_command.Instruction       = MT25TL01G_READ_VOL_CFG_REG_CMD;
   s_command.AddressMode       = QSPI_ADDRESS_NONE;
   s_command.AlternateByteMode = QSPI_ALTERNATE_BYTES_NONE;
-  s_command.DataMode          = QSPI_DATA_4_LINES;
+  s_command.DataMode          = QSPI_DATA_1_LINE;
   s_command.DummyCycles       = 0;
   s_command.NbData            = 2;
   s_command.DdrMode           = QSPI_DDR_MODE_DISABLE;
