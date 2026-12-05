@@ -65,7 +65,6 @@
 
 /* Includes ------------------------------------------------------------------*/
 #include "stm32h747i_discovery_sd.h"
-#include "stm32h747i_discovery_bus.h"
 
 /** @addtogroup BSP
   * @{
