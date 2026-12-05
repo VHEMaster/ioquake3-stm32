@@ -1,7 +1,9 @@
 #include "board_startup.h"
-#include "board_smoke.h"
 #include "stm32h747i_discovery_qspi.h"
 #include "stm32h747i_discovery_sdram.h"
+
+#ifdef IOQ3_BOARD_SMOKE
+#include "board_smoke.h"
 
 #define QSPI_CHECK_SIZE 32U
 #define MICRON_MANUFACTURER_ID 0x20U
@@ -12,6 +14,7 @@ volatile struct {
     uint32_t expected;
     uint32_t actual;
 } board_smoke_memory_failure;
+#endif
 
 static void board_memory_region(uint8_t region, uint32_t address, uint8_t size,
                                 uint8_t access)
@@ -35,6 +38,7 @@ static void board_memory_region(uint8_t region, uint32_t address, uint8_t size,
     __ISB();
 }
 
+#ifdef IOQ3_BOARD_SMOKE
 static int32_t board_memory_mismatch(uintptr_t address, uint32_t expected,
                                      uint32_t actual)
 {
@@ -76,24 +80,31 @@ static int32_t board_sdram_check(uint32_t pattern)
     return BSP_ERROR_NONE;
 }
 
+#endif
+
 static int32_t board_qspi_init(void)
 {
+#ifdef IOQ3_BOARD_SMOKE
     /* ES0445: leave one block at the mapped boundary to avoid the last-byte erratum. */
     static const uint32_t offsets[] = {0U, MT25TL01G_FLASH_SIZE - 2U * QSPI_CHECK_SIZE};
     uint8_t reference[sizeof(offsets) / sizeof(offsets[0])][QSPI_CHECK_SIZE];
     uint8_t id[sizeof(board_smoke_qspi_id)] = {0};
+#endif
     BSP_QSPI_Init_t config = {
         .InterfaceMode = BSP_QSPI_SPI_4IO_MODE,
         .TransferRate = BSP_QSPI_STR_TRANSFER,
         .DualFlashMode = MT25TL01G_DUALFLASH_ENABLE
     };
 
+#ifdef IOQ3_BOARD_SMOKE
     board_smoke_stage = BOARD_SMOKE_QSPI_INIT;
+#endif
     int32_t status = BSP_QSPI_Init(0U, &config);
     if (status != BSP_ERROR_NONE) {
         return status;
     }
 
+#ifdef IOQ3_BOARD_SMOKE
     board_smoke_stage = BOARD_SMOKE_QSPI_READ;
     status = BSP_QSPI_ReadID(0U, id);
     if (status != BSP_ERROR_NONE) {
@@ -114,6 +125,7 @@ static int32_t board_qspi_init(void)
     }
 
     board_smoke_stage = BOARD_SMOKE_QSPI_MAP;
+#endif
     status = BSP_QSPI_EnableMemoryMappedMode(0U);
     if (status != BSP_ERROR_NONE) {
         return status;
@@ -121,6 +133,7 @@ static int32_t board_qspi_init(void)
     board_memory_region(MPU_REGION_NUMBER1, QSPI_BASE_ADDRESS, MPU_REGION_SIZE_128MB,
                         MPU_REGION_PRIV_RO_URO);
 
+#ifdef IOQ3_BOARD_SMOKE
     board_smoke_stage = BOARD_SMOKE_QSPI_CHECK;
     for (uint32_t sample = 0; sample < sizeof(offsets) / sizeof(offsets[0]); sample++) {
         volatile const uint8_t *mapped =
@@ -133,6 +146,7 @@ static int32_t board_qspi_init(void)
         }
     }
 
+#endif
     return BSP_ERROR_NONE;
 }
 
@@ -152,13 +166,17 @@ int32_t board_memory_init(void)
                         MPU_REGION_NO_ACCESS);
     HAL_MPU_Enable(MPU_PRIVILEGED_DEFAULT);
 
+#ifdef IOQ3_BOARD_SMOKE
     board_smoke_stage = BOARD_SMOKE_MEMORY_CLOCK;
+#endif
     HAL_StatusTypeDef clock_status = HAL_RCCEx_PeriphCLKConfig(&clocks);
     if (clock_status != HAL_OK) {
         return clock_status;
     }
 
+#ifdef IOQ3_BOARD_SMOKE
     board_smoke_stage = BOARD_SMOKE_SDRAM_INIT;
+#endif
     int32_t status = BSP_SDRAM_Init(0U);
     if (status != BSP_ERROR_NONE) {
         return status;
@@ -166,6 +184,7 @@ int32_t board_memory_init(void)
     board_memory_region(MPU_REGION_NUMBER0, SDRAM_DEVICE_ADDR, MPU_REGION_SIZE_32MB,
                         MPU_REGION_FULL_ACCESS);
 
+#ifdef IOQ3_BOARD_SMOKE
     board_smoke_stage = BOARD_SMOKE_SDRAM_CHECK;
     status = board_sdram_check(0xA5A5A5A5U);
     if (status == BSP_ERROR_NONE) {
@@ -175,6 +194,7 @@ int32_t board_memory_init(void)
         return status;
     }
 
+#endif
     return board_qspi_init();
 }
 

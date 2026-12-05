@@ -118,9 +118,11 @@ jobs:
       - run: cmake --preset stm32-debug
       - run: cmake --build --preset stm32-debug
       - run: cmake --build --preset stm32-middleware
+      - run: cmake --preset stm32-smoke-debug
+      - run: cmake --build --preset stm32-smoke-debug
       - uses: actions/upload-artifact@v4
         with:
-          name: stm32-smoke
+          name: stm32-firmware
           path: |
             build/stm32-debug/ioq3-*.elf
             build/stm32-debug/ioq3-*.bin

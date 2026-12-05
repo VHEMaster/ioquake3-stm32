@@ -12,6 +12,13 @@
 #define HAL_QSPI_MODULE_ENABLED
 #define HAL_SDRAM_MODULE_ENABLED
 #define HAL_SD_MODULE_ENABLED
+#ifndef IOQ3_BOARD_SMOKE
+#define HAL_DMA_MODULE_ENABLED
+#define HAL_DMA2D_MODULE_ENABLED
+#define HAL_I2C_MODULE_ENABLED
+#define HAL_DSI_MODULE_ENABLED
+#define HAL_LTDC_MODULE_ENABLED
+#endif
 
 #define HSE_VALUE              25000000UL
 #define HSE_STARTUP_TIMEOUT    100UL
@@ -39,6 +46,17 @@
 #include "stm32h7xx_hal_qspi.h"
 #include "stm32h7xx_hal_sdram.h"
 #include "stm32h7xx_hal_sd.h"
+#ifndef IOQ3_BOARD_SMOKE
+#define USE_HAL_I2C_REGISTER_CALLBACKS   0U
+#define USE_HAL_DMA2D_REGISTER_CALLBACKS 0U
+#define USE_HAL_DSI_REGISTER_CALLBACKS   0U
+#define USE_HAL_LTDC_REGISTER_CALLBACKS  0U
+#include "stm32h7xx_hal_dma.h"
+#include "stm32h7xx_hal_dma2d.h"
+#include "stm32h7xx_hal_i2c.h"
+#include "stm32h7xx_hal_dsi.h"
+#include "stm32h7xx_hal_ltdc.h"
+#endif
 
 #define assert_param(expr) ((void)0U)
 

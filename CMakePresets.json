@@ -63,7 +63,16 @@
             "displayName": "STM32H747I-DISCO Debug",
             "inherits": "stm32",
             "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "Debug"
+                "CMAKE_BUILD_TYPE": "Debug",
+                "IOQ3_BOARD_SMOKE": "OFF"
+            }
+        },
+        {
+            "name": "stm32-smoke-debug",
+            "displayName": "STM32H747I-DISCO Smoke Debug",
+            "inherits": "stm32-debug",
+            "cacheVariables": {
+                "IOQ3_BOARD_SMOKE": "ON"
             }
         },
         {
@@ -107,6 +116,10 @@
         {
             "name": "stm32-debug",
             "configurePreset": "stm32-debug"
+        },
+        {
+            "name": "stm32-smoke-debug",
+            "configurePreset": "stm32-smoke-debug"
         },
         {
             "name": "stm32-cm7-debug",

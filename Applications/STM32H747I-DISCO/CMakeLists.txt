@@ -5,6 +5,8 @@ set(BOARD_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 set(IOQ3_CORE "both" CACHE STRING "CM7, CM4 or both")
 set_property(CACHE IOQ3_CORE PROPERTY STRINGS CM7 CM4 both)
 
+option(IOQ3_BOARD_SMOKE "Build the board diagnostics instead of the firmware application" OFF)
+
 function(add_core core cpu fpu)
     set(target ioq3-${core})
     set(core_template "${ST_TEMPLATE}/STM32CubeIDE/${core}")
@@ -13,8 +15,11 @@ function(add_core core cpu fpu)
     add_executable(${target}
         "${startup}"
         "${ST_TEMPLATE}/Common/Src/system_stm32h7xx.c"
-        "${BOARD_DIR}/${core}/main.c"
-        "${BOARD_DIR}/Common/board_smoke.c")
+        "${BOARD_DIR}/${core}/main.c")
+    if(IOQ3_BOARD_SMOKE)
+        target_sources(${target} PRIVATE "${BOARD_DIR}/Common/board_smoke.c")
+        target_compile_definitions(${target} PRIVATE IOQ3_BOARD_SMOKE)
+    endif()
     target_include_directories(${target} PRIVATE
         "${CMSIS}/Include"
         "${CMSIS}/Device/ST/STM32H7xx/Include"
@@ -61,7 +66,31 @@ function(add_core core cpu fpu)
             "${bsp}"
             "${BOARD_DIR}/CM7")
         target_compile_definitions(${target} PRIVATE USE_HAL_DRIVER USE_STM32H747I_DISCO)
-        target_link_libraries(${target} PRIVATE ioq3-map-probe)
+        if(IOQ3_BOARD_SMOKE)
+            target_link_libraries(${target} PRIVATE ioq3-map-probe)
+        else()
+            set(lcd "${bsp}/stm32h747i_discovery_lcd.c")
+            # SDRAM is initialized by the board startup before the LCD is started.
+            set_property(SOURCE "${lcd}" APPEND PROPERTY COMPILE_DEFINITIONS DATA_IN_ExtSDRAM)
+            target_sources(${target} PRIVATE
+                "${BOARD_DIR}/CM7/board_display.c"
+                "${lcd}"
+                "${bsp}/stm32h747i_discovery_bus.c"
+                "${bsp}/../Components/nt35510/nt35510.c"
+                "${bsp}/../Components/otm8009a/otm8009a.c"
+                "${hal}/Src/stm32h7xx_hal_dma.c"
+                "${hal}/Src/stm32h7xx_hal_dma2d.c"
+                "${hal}/Src/stm32h7xx_hal_i2c.c"
+                "${hal}/Src/stm32h7xx_hal_i2c_ex.c"
+                "${hal}/Src/stm32h7xx_hal_dsi.c"
+                "${hal}/Src/stm32h7xx_hal_ltdc.c"
+                "${hal}/Src/stm32h7xx_hal_ltdc_ex.c"
+                "${PROJECT_SOURCE_DIR}/Platform/FatFs/loose_files.c")
+            target_include_directories(${target} PRIVATE
+                "${bsp}/../Components/Common"
+                "${PROJECT_SOURCE_DIR}/Platform/FatFs")
+            target_link_libraries(${target} PRIVATE fatfs-static)
+        endif()
     endif()
     set(arch -mcpu=${cpu} -mthumb -mfpu=${fpu} -mfloat-abi=hard)
     target_compile_options(${target} PRIVATE ${arch}
