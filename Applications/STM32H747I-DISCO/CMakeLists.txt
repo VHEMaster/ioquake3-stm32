@@ -131,7 +131,9 @@ function(add_core core cpu fpu)
         --specs=nano.specs --specs=nosys.specs
         "-T${linker}" "-Wl,-Map,${CMAKE_BINARY_DIR}/${target}.map"
         -Wl,--gc-sections -Wl,--print-memory-usage)
-    set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS "${linker}")
+    set(listing_script "${PROJECT_SOURCE_DIR}/cmake/GenerateListing.cmake")
+    set(listing "${CMAKE_BINARY_DIR}/${target}.list")
+    set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS "${linker}" "${listing_script}")
     set_target_properties(${target} PROPERTIES
         SUFFIX ".elf" RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
     # A flat binary would fill the reserved gap in bank 2.
@@ -152,6 +154,9 @@ function(add_core core cpu fpu)
     endif()
     add_custom_command(TARGET ${target} POST_BUILD
         COMMAND "${CMAKE_SIZE}" "$<TARGET_FILE:${target}>"
+        COMMAND "${CMAKE_COMMAND}" "-DOBJDUMP=${CMAKE_OBJDUMP}"
+            "-DELF=$<TARGET_FILE:${target}>" "-DLISTING=${listing}" -P "${listing_script}"
+        BYPRODUCTS "${listing}"
         VERBATIM)
 endfunction()
 
