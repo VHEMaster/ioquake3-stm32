@@ -51,6 +51,11 @@ function(add_core core cpu fpu)
             "${bsp}/stm32h747i_discovery_sd.c"
             "${bsp}/../Components/is42s32800j/is42s32800j.c"
             "${bsp}/../Components/mt25tl01g/mt25tl01g.c")
+        set_property(SOURCE
+            "${bsp}/stm32h747i_discovery.c"
+            "${bsp}/stm32h747i_discovery_qspi.c"
+            "${bsp}/../Components/mt25tl01g/mt25tl01g.c"
+            APPEND PROPERTY COMPILE_OPTIONS -Wno-unused-parameter)
         target_include_directories(${target} PRIVATE
             "${hal}/Inc"
             "${bsp}"
