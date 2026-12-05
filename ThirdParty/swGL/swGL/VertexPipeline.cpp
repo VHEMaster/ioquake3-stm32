@@ -154,7 +154,7 @@ namespace SWGL {
 
         if (m_culling.isTriangleVisible(v1, v2, v3)) {
         
-            m_triangles.emplace_back(Triangle(v1, v2, v3));
+            m_triangles.emplace_back(v1, v2, v3);
         }
     }
 
@@ -293,12 +293,39 @@ namespace SWGL {
                     break;
 
                 case GL_UNSIGNED_INT:
-                    m_vertexDataArray.fetchVertices(m_vertexState, m_vertices, 0U, count,
-                        [indices](unsigned int i) { return static_cast<const GLuint *>(indices)[i]; });
+                    if (mode == GL_TRIANGLES) {
+
+                        const auto *triangleIndices = static_cast<const GLuint *>(indices);
+                        auto state = m_vertexState;
+                        m_vertexDataArray.resetTransformCache();
+                        for (unsigned int i = 0; i < count / 3; ++i, triangleIndices += 3) {
+
+                            const GLuint a = triangleIndices[0], b = triangleIndices[1], c = triangleIndices[2];
+                            if ((a & 31) == (b & 31) || (a & 31) == (c & 31) || (b & 31) == (c & 31)) {
+
+                                // A later fetch can replace a cache entry used by this triangle.
+                                auto first = m_vertexDataArray.fetchVertex(state, a);
+                                auto second = m_vertexDataArray.fetchVertex(state, b);
+                                auto &third = m_vertexDataArray.fetchVertex(state, c);
+                                addTriangle(first, second, third);
+                            }
+                            else {
+
+                                auto &first = m_vertexDataArray.fetchVertex(state, a);
+                                auto &second = m_vertexDataArray.fetchVertex(state, b);
+                                auto &third = m_vertexDataArray.fetchVertex(state, c);
+                                addTriangle(first, second, third);
+                            }
+                        }
+                    }
+                    else {
+                        m_vertexDataArray.fetchVertices(m_vertexState, m_vertices, 0U, count,
+                            [indices](unsigned int i) { return static_cast<const GLuint *>(indices)[i]; });
+                    }
                     end();
                     return;
                 }
-                    
+
                 m_vertexDataArray.fetchVertices(
 
                     m_vertexState,

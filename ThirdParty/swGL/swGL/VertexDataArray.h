@@ -283,71 +283,66 @@ namespace SWGL {
         }
 
     public:
-        template<typename IndexReader>
-        void fetchVertices(Vertex currentState, VertexList &vertices, unsigned int first, unsigned int count, IndexReader indexSupplier) {
+        void resetTransformCache() {
 
-            // Reset vertex post transform cache
             for (auto &cacheEntry : m_postTransformCache) {
 
                 cacheEntry.index = 0xffffffff;
             }
+        }
 
-            //
-            // Read vertices
-            //
+        Vertex &fetchVertex(Vertex &currentState, unsigned int index) {
+
+            auto &cacheEntry = m_postTransformCache[index & 0x1f];
+            if (cacheEntry.index == index) {
+
+                return cacheEntry.vertex;
+            }
+
+            // Position
+            currentState.posObj = getVertexPosition(index);
+            currentState.posEye = currentState.posObj * m_matrixStack.getModelViewMatrix();
+            currentState.posProj = currentState.posEye * m_matrixStack.getProjectionMatrix();
+
+            // Normal
+            if (isVertexNormalEnabled()) {
+
+                currentState.normal = getVertexNormal(index) * m_matrixStack.getModelViewMatrix();
+            }
+
+            // Color
+            if (isVertexColorEnabled()) {
+
+                currentState.colorPrimary = getVertexColor(index);
+            }
+
+            // Texture coordinates
+            for (auto texUnit = 0U; texUnit < SWGL_MAX_TEXTURE_UNITS; texUnit++) {
+
+                if (m_texGen.isEnabled(texUnit)) {
+
+                    m_texGen.generate(currentState, texUnit);
+                    currentState.texCoord[texUnit] = currentState.texCoord[texUnit] * m_matrixStack.getTextureMatrix(texUnit);
+                }
+                else if (isVertexTexCoordEnabled(texUnit)) {
+
+                    currentState.texCoord[texUnit] = getVertexTexCoord(index, texUnit);
+                    currentState.texCoord[texUnit] = currentState.texCoord[texUnit] * m_matrixStack.getTextureMatrix(texUnit);
+                }
+            }
+
+            cacheEntry.index = index;
+            cacheEntry.vertex = currentState;
+            return cacheEntry.vertex;
+        }
+
+        template<typename IndexReader>
+        void fetchVertices(Vertex currentState, VertexList &vertices, unsigned int first, unsigned int count, IndexReader indexSupplier) {
+
+            resetTransformCache();
             for (auto i = first, n = first + count; i < n; i++) {
 
-                // Get the index to the vertex
-                auto idx = indexSupplier(i);
-
-
-                // Look inside the post transform cache first
-                auto &cacheEntry = m_postTransformCache[idx & 0x1f];
-                if (cacheEntry.index == idx) {
-
-                    vertices.emplace_back(cacheEntry.vertex);
-                }
-                else {
-
-                    // Position
-                    currentState.posObj = getVertexPosition(idx);
-                    currentState.posEye = currentState.posObj * m_matrixStack.getModelViewMatrix();
-                    currentState.posProj = currentState.posEye * m_matrixStack.getProjectionMatrix();
-
-                    // Normal
-                    if (isVertexNormalEnabled()) {
-
-                        currentState.normal = getVertexNormal(idx) * m_matrixStack.getModelViewMatrix();
-                    }
-
-                    // Color
-                    if (isVertexColorEnabled()) {
-
-                        currentState.colorPrimary = getVertexColor(idx);
-                    }
-
-                    // Texture coordinates
-                    for (auto texUnit = 0U; texUnit < SWGL_MAX_TEXTURE_UNITS; texUnit++) {
-
-                        if (m_texGen.isEnabled(texUnit)) {
-
-                            m_texGen.generate(currentState, texUnit);
-                            currentState.texCoord[texUnit] = currentState.texCoord[texUnit] * m_matrixStack.getTextureMatrix(texUnit);
-                        }
-                        else if (isVertexTexCoordEnabled(texUnit)) {
-
-                            currentState.texCoord[texUnit] = getVertexTexCoord(idx, texUnit);
-                            currentState.texCoord[texUnit] = currentState.texCoord[texUnit] * m_matrixStack.getTextureMatrix(texUnit);
-                        }
-                    }
-
-                    // Add vertex to the cache
-                    cacheEntry.index = idx;
-                    cacheEntry.vertex = currentState;
-
-                    // Add vertex
-                    vertices.emplace_back(currentState);
-                }
+                vertices.emplace_back(fetchVertex(currentState, indexSupplier(i)));
             }
         }
 
