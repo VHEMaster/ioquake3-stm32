@@ -21,7 +21,12 @@ volatile struct {
     fault_frame_t frame;
 } board_fault;
 
-extern uint32_t _ebss, _estack;
+extern uint32_t _estack;
+#ifdef IOQ3_STM32_GAME
+extern uint32_t _sstack;
+#else
+extern uint32_t _ebss;
+#endif
 
 /* Keep the capture routine off the stack that faulted. */
 static uint64_t fault_stack[64];
@@ -36,6 +41,11 @@ static void board_fault_capture(const volatile fault_frame_t *frame, uint32_t ex
                                 uint32_t msp, uint32_t psp)
 {
     const uintptr_t address = (uintptr_t)frame;
+#ifdef IOQ3_STM32_GAME
+    const uintptr_t stack_bottom = (uintptr_t)&_sstack;
+#else
+    const uintptr_t stack_bottom = (uintptr_t)&_ebss;
+#endif
     const uint32_t cfsr = SCB->CFSR;
     board_fault.exception = __get_IPSR();
     board_fault.exc_return = exc_return;
@@ -50,7 +60,7 @@ static void board_fault_capture(const volatile fault_frame_t *frame, uint32_t ex
     board_fault.frame_valid = 0U;
 
     if ((cfsr & (SCB_CFSR_MSTKERR_Msk | SCB_CFSR_STKERR_Msk)) == 0U &&
-        address >= (uintptr_t)&_ebss && address <= (uintptr_t)&_estack - sizeof(*frame) &&
+        address >= stack_bottom && address <= (uintptr_t)&_estack - sizeof(*frame) &&
         (address & 7U) == 0U) {
         board_fault.frame = *frame;
         board_fault.frame_valid = 1U;

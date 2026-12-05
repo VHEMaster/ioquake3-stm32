@@ -58,11 +58,14 @@ if(IOQ3_STM32_GAME_XIP)
 endif()
 
 function(add_board_game target board_linker)
-    # Keep ST's startup, interrupt table and stack layout. Add SDRAM
-    # sections ahead of the catch-all .data/.bss rules.
+    # Keep ST's startup and interrupt table. The game needs a larger stack.
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${board_linker}")
     file(READ "${board_linker}" script)
     string(REPLACE "\r\n" "\n" script "${script}")
+    string(REGEX REPLACE "_estack[ \t]*=[^\n]*"
+        "_sstack = ORIGIN(STACK_RAM);\n_estack = ORIGIN(STACK_RAM) + LENGTH(STACK_RAM);"
+        script "${script}")
+    string(REPLACE "MEMORY\n{" "MEMORY\n{\nSTACK_RAM (rw) : ORIGIN = 0x24000000, LENGTH = 512K" script "${script}")
     string(REPLACE "MEMORY\n{" "MEMORY\n{\nVM_RAM (rw) : ORIGIN = 0xD0100000, LENGTH = 31M" script "${script}")
     if(IOQ3_STM32_GAME_XIP)
         set(game_flash "GAME_FLASH (rx) : ORIGIN = 0x90000000, LENGTH = 8M")
