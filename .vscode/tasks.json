@@ -155,7 +155,9 @@
                 "-File",
                 "${workspaceFolder}/Scripts/Flash-Stm32.ps1",
                 "-Core",
-                "both"
+                "both",
+                "-BuildDir",
+                "${workspaceFolder}/build/stm32-debug"
             ],
             "dependsOn": "Build STM32 debug",
             "problemMatcher": []

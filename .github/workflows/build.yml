@@ -47,6 +47,29 @@ jobs:
           if (Test-Path -LiteralPath (Join-Path $processDir 'build')) {
             throw 'Asset preparation wrote to the process working directory'
           }
+      - name: Check STM32 flash script paths
+        shell: powershell
+        run: |
+          $testRoot = Join-Path $env:RUNNER_TEMP 'flash test'
+          $scriptsDir = Join-Path $testRoot 'Scripts'
+          $buildDir = Join-Path $testRoot 'build/stm32-debug'
+          New-Item -ItemType Directory -Path $scriptsDir, $buildDir -Force | Out-Null
+          Copy-Item Scripts/Flash-Stm32.ps1 $scriptsDir
+          New-Item -ItemType File -Path (Join-Path $buildDir 'ioq3-CM7.elf'), (Join-Path $buildDir 'ioq3-CM4.elf') -Force | Out-Null
+          $programmer = Join-Path $testRoot 'programmer.cmd'
+          $env:IOQ3_FLASH_TEST_LOG = Join-Path $testRoot 'programmer.log'
+          Set-Content -LiteralPath $programmer -Encoding Ascii -Value '@echo %* >> "%IOQ3_FLASH_TEST_LOG%"'
+          $script = Join-Path $scriptsDir 'Flash-Stm32.ps1'
+          & powershell.exe -NoProfile -File $script -Programmer $programmer
+          if ($LASTEXITCODE) { throw 'Flash script failed with its default build directory' }
+          & powershell.exe -NoProfile -File $script -Programmer $programmer -BuildDir $buildDir -Core both
+          if ($LASTEXITCODE) { throw 'Flash script failed with an explicit build directory' }
+          $calls = @(Get-Content -LiteralPath $env:IOQ3_FLASH_TEST_LOG)
+          if ($calls.Count -ne 6 -or $calls[0] -notmatch 'ioq3-CM7\.elf' -or
+              $calls[1] -notmatch 'ioq3-CM4\.elf' -or $calls[2] -notmatch '-rst' -or
+              $calls[3] -ne $calls[0] -or $calls[4] -ne $calls[1] -or $calls[5] -ne $calls[2]) {
+            throw "Unexpected programmer calls: $calls"
+          }
       - name: Configure and build Windows reference
         shell: pwsh
         run: |

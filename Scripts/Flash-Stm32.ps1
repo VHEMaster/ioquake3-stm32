@@ -1,11 +1,15 @@
 [CmdletBinding()]
 param(
     [ValidateSet('CM7','CM4','both')][string] $Core = 'both',
-    [string] $BuildDir = (Join-Path $PSScriptRoot '../build/stm32-debug'),
+    [string] $BuildDir,
     [string] $SerialNumber = '',
     [string] $Programmer = 'STM32_Programmer_CLI'
 )
 $ErrorActionPreference = 'Stop'
+if (-not $BuildDir) {
+    $scriptDir = Split-Path -LiteralPath $MyInvocation.MyCommand.Path
+    $BuildDir = Join-Path $scriptDir '../build/stm32-debug'
+}
 $program = (Get-Command $Programmer -CommandType Application).Source
 $cores = @('CM7','CM4')
 if ($Core -ne 'both') { $cores = @($Core) }
