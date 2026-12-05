@@ -43,6 +43,14 @@
             }
         },
         {
+            "name": "host-static-debug",
+            "displayName": "Desktop static baseq3 Debug",
+            "inherits": "host-debug",
+            "cacheVariables": {
+                "IOQ3_DESKTOP_STATIC_BASEQ3": "ON"
+            }
+        },
+        {
             "name": "host-release",
             "displayName": "Desktop Release",
             "inherits": "host",
@@ -71,6 +79,10 @@
         {
             "name": "host-debug",
             "configurePreset": "host-debug"
+        },
+        {
+            "name": "host-static-debug",
+            "configurePreset": "host-static-debug"
         },
         {
             "name": "host-release",
@@ -110,6 +122,13 @@
         {
             "name": "host-debug",
             "configurePreset": "host-debug",
+            "output": {
+                "outputOnFailure": true
+            }
+        },
+        {
+            "name": "host-static-debug",
+            "configurePreset": "host-static-debug",
             "output": {
                 "outputOnFailure": true
             }

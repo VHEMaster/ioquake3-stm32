@@ -361,7 +361,13 @@ void	VM_Forced_Unload_Start(void);
 void	VM_Forced_Unload_Done(void);
 vm_t	*VM_Restart(vm_t *vm, qboolean unpure);
 
+#ifdef IOQ3_STATIC_BASEQ3
+#define IOQ3_STATIC_VM_MAIN_ARGS 13
+intptr_t VM_CallStatic(vm_t *vm, const int args[IOQ3_STATIC_VM_MAIN_ARGS]);
+#define VM_Call(vm, ...) VM_CallStatic((vm), (const int[IOQ3_STATIC_VM_MAIN_ARGS]){__VA_ARGS__})
+#else
 intptr_t		QDECL VM_Call( vm_t *vm, int callNum, ... );
+#endif
 
 void	VM_Debug( int level );
 

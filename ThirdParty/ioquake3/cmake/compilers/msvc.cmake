@@ -16,7 +16,9 @@ if(ARCH MATCHES "x86" OR ARCH MATCHES "x86_64")
 endif()
 
 if(ARCH MATCHES "x86_64")
-    list(APPEND ASM_SOURCES ${SOURCE_DIR}/asm/vm_x86_64.asm)
+    if(NOT IOQ3_STATIC_BASEQ3)
+        list(APPEND ASM_SOURCES ${SOURCE_DIR}/asm/vm_x86_64.asm)
+    endif()
     set_source_files_properties(
         ${ASM_SOURCES}
         PROPERTIES COMPILE_DEFINITIONS "idx64")

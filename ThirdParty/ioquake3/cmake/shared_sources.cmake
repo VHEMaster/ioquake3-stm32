@@ -23,13 +23,22 @@ set(COMMON_SOURCES
     ${SOURCE_DIR}/qcommon/q_shared.c
     ${SOURCE_DIR}/qcommon/unzip.c
     ${SOURCE_DIR}/qcommon/ioapi.c
-    ${SOURCE_DIR}/qcommon/vm.c
-    ${SOURCE_DIR}/qcommon/vm_armv7l.c
-    ${SOURCE_DIR}/qcommon/vm_interpreted.c
-    ${SOURCE_DIR}/qcommon/vm_powerpc.c
-    ${SOURCE_DIR}/qcommon/vm_sparc.c
-    ${SOURCE_DIR}/qcommon/vm_x86.c
 )
+
+if(IOQ3_STATIC_BASEQ3)
+    set(static_vm_dir "${CMAKE_CURRENT_SOURCE_DIR}/../../Libraries/GameModules")
+    list(APPEND COMMON_SOURCES "${static_vm_dir}/static_vm.c")
+    include_directories("${SOURCE_DIR}")
+else()
+    list(APPEND COMMON_SOURCES
+        ${SOURCE_DIR}/qcommon/vm.c
+        ${SOURCE_DIR}/qcommon/vm_armv7l.c
+        ${SOURCE_DIR}/qcommon/vm_interpreted.c
+        ${SOURCE_DIR}/qcommon/vm_powerpc.c
+        ${SOURCE_DIR}/qcommon/vm_sparc.c
+        ${SOURCE_DIR}/qcommon/vm_x86.c
+    )
+endif()
 
 disable_warnings(
     ${SOURCE_DIR}/qcommon/unzip.c

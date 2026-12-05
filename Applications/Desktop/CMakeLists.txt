@@ -1,5 +1,11 @@
 # Keep the upstream project isolated: its build uses CMAKE_SOURCE_DIR.
 include(ExternalProject)
+option(IOQ3_DESKTOP_STATIC_BASEQ3 "Build the desktop engine with static baseq3 modules" OFF)
+if(IOQ3_DESKTOP_STATIC_BASEQ3)
+    set(build_game_libraries OFF)
+else()
+    set(build_game_libraries ON)
+endif()
 set(IOQ3_DESKTOP_BINARY_DIR "${CMAKE_BINARY_DIR}/desktop")
 ExternalProject_Add(ioq3-desktop
     SOURCE_DIR "${THIRD_PARTY}/ioquake3"
@@ -14,7 +20,9 @@ ExternalProject_Add(ioq3-desktop
         -DBUILD_SERVER=ON
         -DBUILD_RENDERER_GL1=ON
         -DBUILD_RENDERER_GL2=OFF
-        -DBUILD_GAME_LIBRARIES=ON
+        -DBUILD_GAME_LIBRARIES=${build_game_libraries}
+        -DIOQ3_STATIC_BASEQ3=${IOQ3_DESKTOP_STATIC_BASEQ3}
+        -DBUILD_TESTING=${BUILD_TESTING}
         -DBUILD_GAME_QVMS=OFF
         -DIOQ3_LOOSE_FILES=ON
         -DUSE_RENDERER_DLOPEN=OFF
@@ -27,3 +35,9 @@ ExternalProject_Add(ioq3-desktop
     INSTALL_COMMAND ""
     BUILD_ALWAYS TRUE
 )
+
+if(IOQ3_DESKTOP_STATIC_BASEQ3 AND BUILD_TESTING)
+    add_test(NAME static-baseq3-smoke
+        COMMAND "${CMAKE_CTEST_COMMAND}" --test-dir "${IOQ3_DESKTOP_BINARY_DIR}"
+            --output-on-failure --no-tests=error -R "^static-baseq3-smoke$")
+endif()

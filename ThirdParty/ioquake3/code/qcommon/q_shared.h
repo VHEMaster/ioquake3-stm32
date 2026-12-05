@@ -128,7 +128,9 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #define Q_ALIGN(x)
 #endif
 
-#if (defined _MSC_VER)
+#if defined(IOQ3_STATIC_GAME_MODULE)
+#define Q_EXPORT
+#elif (defined _MSC_VER)
 #define Q_EXPORT __declspec(dllexport)
 #elif (defined __SUNPRO_C)
 #define Q_EXPORT __global

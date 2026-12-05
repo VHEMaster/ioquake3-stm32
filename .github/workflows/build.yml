@@ -44,6 +44,12 @@ jobs:
           ctest --preset host-debug
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           cmake --build --preset host-swgl
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --preset host-static-debug
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build --preset host-static-debug
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ctest --preset host-static-debug
   linux:
     runs-on: ubuntu-24.04
     steps:
@@ -55,6 +61,9 @@ jobs:
       - run: cmake --build --preset host-debug
       - run: cmake --build --preset host-game-modules
       - run: ctest --preset host-debug
+      - run: cmake --preset host-static-debug
+      - run: cmake --build --preset host-static-debug
+      - run: ctest --preset host-static-debug
   stm32:
     runs-on: ubuntu-24.04
     steps:
