@@ -41,6 +41,7 @@ function(add_core core cpu fpu)
         set(bsp "${CUBE}/Drivers/BSP/STM32H747I-DISCO")
         target_sources(${target} PRIVATE
             "${BOARD_DIR}/CM7/board_startup.c"
+            "${BOARD_DIR}/CM7/stm32h7xx_it.c"
             "${BOARD_DIR}/CM7/board_memory.c"
             "${BOARD_DIR}/CM7/board_storage.c"
             "${hal}/Src/stm32h7xx_hal.c"
