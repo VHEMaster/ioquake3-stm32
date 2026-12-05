@@ -95,10 +95,10 @@ namespace SWGL {
 
     struct TextureSampling {
 
-        const TextureMipMap *first = nullptr;
-        const TextureMipMap *second = nullptr;
-        SamplerMethod sampler = nullptr;
-        float blend = 0.0f;
+        const TextureMipMap *first;
+        const TextureMipMap *second;
+        SamplerMethod sampler;
+        float blend;
     };
 
     struct TextureData {
