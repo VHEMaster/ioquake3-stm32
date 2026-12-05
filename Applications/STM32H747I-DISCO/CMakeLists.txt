@@ -25,12 +25,15 @@ function(add_core core cpu fpu)
         set(hal "${CUBE}/Drivers/STM32H7xx_HAL_Driver")
         set(bsp "${CUBE}/Drivers/BSP/STM32H747I-DISCO")
         target_sources(${target} PRIVATE
+            "${BOARD_DIR}/CM7/board_startup.c"
             "${hal}/Src/stm32h7xx_hal.c"
             "${hal}/Src/stm32h7xx_hal_cortex.c"
             "${hal}/Src/stm32h7xx_hal_exti.c"
             "${hal}/Src/stm32h7xx_hal_flash.c"
             "${hal}/Src/stm32h7xx_hal_flash_ex.c"
             "${hal}/Src/stm32h7xx_hal_gpio.c"
+            "${hal}/Src/stm32h7xx_hal_pwr.c"
+            "${hal}/Src/stm32h7xx_hal_pwr_ex.c"
             "${hal}/Src/stm32h7xx_hal_rcc.c"
             "${hal}/Src/stm32h7xx_hal_rcc_ex.c"
             "${bsp}/stm32h747i_discovery.c")

@@ -6,6 +6,7 @@
 #define HAL_EXTI_MODULE_ENABLED
 #define HAL_FLASH_MODULE_ENABLED
 #define HAL_GPIO_MODULE_ENABLED
+#define HAL_PWR_MODULE_ENABLED
 #define HAL_RCC_MODULE_ENABLED
 
 #define HSE_VALUE              25000000UL
@@ -25,6 +26,7 @@
 #include "stm32h7xx_hal_exti.h"
 #include "stm32h7xx_hal_cortex.h"
 #include "stm32h7xx_hal_flash.h"
+#include "stm32h7xx_hal_pwr.h"
 
 #define assert_param(expr) ((void)0U)
 

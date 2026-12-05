@@ -94,7 +94,7 @@ This builds both independent images:
 - build/stm32-debug/ioq3-CM7.elf/.bin/.map (internal flash bank 1, 0x08000000)
 - build/stm32-debug/ioq3-CM4.elf/.bin/.map (internal flash bank 2, 0x08100000)
 
-The vendor startup/system/linker files are from CubeH7 v1.13.1. The smoke firmware increments debugger-visible heartbeat variables on each core and blinks LED1 through HAL/BSP on CM7. It does not initialize SDRAM, QSPI, LCD or FreeRTOS yet. The separate middleware archive build is:
+The vendor startup/system/linker files are from CubeH7 v1.13.1. The smoke firmware configures the board clock to 400 MHz on CM7 and 200 MHz on the AHB bus and CM4. Both cores increment debugger-visible heartbeat variables, and CM7 blinks LED1 through HAL/BSP. It does not initialize SDRAM, QSPI, LCD or FreeRTOS yet. The separate middleware archive build is:
 
 ```powershell
 cmake --build --preset stm32-middleware
