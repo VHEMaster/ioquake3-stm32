@@ -82,7 +82,7 @@ static int32_t board_qspi_init(void)
     uint8_t reference[sizeof(offsets) / sizeof(offsets[0])][QSPI_CHECK_SIZE];
     uint8_t id[sizeof(board_smoke_qspi_id)] = {0};
     BSP_QSPI_Init_t config = {
-        .InterfaceMode = BSP_QSPI_SPI_1I4O_MODE,
+        .InterfaceMode = BSP_QSPI_SPI_4IO_MODE,
         .TransferRate = BSP_QSPI_STR_TRANSFER,
         .DualFlashMode = MT25TL01G_DUALFLASH_ENABLE
     };
