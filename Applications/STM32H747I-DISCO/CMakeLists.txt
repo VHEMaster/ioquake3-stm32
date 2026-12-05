@@ -26,17 +26,26 @@ function(add_core core cpu fpu)
         set(bsp "${CUBE}/Drivers/BSP/STM32H747I-DISCO")
         target_sources(${target} PRIVATE
             "${BOARD_DIR}/CM7/board_startup.c"
+            "${BOARD_DIR}/CM7/board_memory.c"
             "${hal}/Src/stm32h7xx_hal.c"
             "${hal}/Src/stm32h7xx_hal_cortex.c"
             "${hal}/Src/stm32h7xx_hal_exti.c"
             "${hal}/Src/stm32h7xx_hal_flash.c"
             "${hal}/Src/stm32h7xx_hal_flash_ex.c"
             "${hal}/Src/stm32h7xx_hal_gpio.c"
+            "${hal}/Src/stm32h7xx_hal_mdma.c"
             "${hal}/Src/stm32h7xx_hal_pwr.c"
             "${hal}/Src/stm32h7xx_hal_pwr_ex.c"
             "${hal}/Src/stm32h7xx_hal_rcc.c"
             "${hal}/Src/stm32h7xx_hal_rcc_ex.c"
-            "${bsp}/stm32h747i_discovery.c")
+            "${hal}/Src/stm32h7xx_hal_qspi.c"
+            "${hal}/Src/stm32h7xx_hal_sdram.c"
+            "${hal}/Src/stm32h7xx_ll_fmc.c"
+            "${bsp}/stm32h747i_discovery.c"
+            "${bsp}/stm32h747i_discovery_qspi.c"
+            "${bsp}/stm32h747i_discovery_sdram.c"
+            "${bsp}/../Components/is42s32800j/is42s32800j.c"
+            "${bsp}/../Components/mt25tl01g/mt25tl01g.c")
         target_include_directories(${target} PRIVATE
             "${hal}/Inc"
             "${bsp}"

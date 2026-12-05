@@ -61,6 +61,13 @@ void board_smoke_run(void)
         BSP_LED_On(LED1);
         board_smoke_stop(status);
     }
+
+    int32_t memory_status = board_memory_init();
+    if (memory_status != BSP_ERROR_NONE) {
+        BSP_LED_On(LED1);
+        board_smoke_stop(memory_status);
+    }
+    SCB_EnableDCache();
 #else
     SystemCoreClockUpdate();
     if (SysTick_Config(SystemCoreClock / 1000U) != 0U) {

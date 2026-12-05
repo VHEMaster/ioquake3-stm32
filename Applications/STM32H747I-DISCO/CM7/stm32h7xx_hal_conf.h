@@ -8,6 +8,9 @@
 #define HAL_GPIO_MODULE_ENABLED
 #define HAL_PWR_MODULE_ENABLED
 #define HAL_RCC_MODULE_ENABLED
+#define HAL_MDMA_MODULE_ENABLED
+#define HAL_QSPI_MODULE_ENABLED
+#define HAL_SDRAM_MODULE_ENABLED
 
 #define HSE_VALUE              25000000UL
 #define HSE_STARTUP_TIMEOUT    100UL
@@ -20,6 +23,8 @@
 
 #define TICK_INT_PRIORITY      15U
 #define USE_FLASH_ECC          0U
+#define USE_HAL_QSPI_REGISTER_CALLBACKS  0U
+#define USE_HAL_SDRAM_REGISTER_CALLBACKS 0U
 
 #include "stm32h7xx_hal_rcc.h"
 #include "stm32h7xx_hal_gpio.h"
@@ -27,6 +32,9 @@
 #include "stm32h7xx_hal_cortex.h"
 #include "stm32h7xx_hal_flash.h"
 #include "stm32h7xx_hal_pwr.h"
+#include "stm32h7xx_hal_mdma.h"
+#include "stm32h7xx_hal_qspi.h"
+#include "stm32h7xx_hal_sdram.h"
 
 #define assert_param(expr) ((void)0U)
 

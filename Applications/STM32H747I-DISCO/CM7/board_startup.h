@@ -4,5 +4,6 @@
 #include "stm32h7xx_hal.h"
 
 HAL_StatusTypeDef board_clock_init(void);
+int32_t board_memory_init(void);
 
 #endif
