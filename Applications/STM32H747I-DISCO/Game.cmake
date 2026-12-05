@@ -23,8 +23,7 @@ list(REMOVE_ITEM COMMON_SOURCES
 list(REMOVE_ITEM CLIENT_SOURCES
     "${SOURCE_DIR}/sdl/sdl_input.c"
     "${SOURCE_DIR}/sdl/sdl_snd.c"
-    "${SOURCE_DIR}/client/libmumblelink.c"
-    "${SOURCE_DIR}/client/cl_cin.c")
+    "${SOURCE_DIR}/client/libmumblelink.c")
 
 add_library(ioq3-engine STATIC
     ${COMMON_SOURCES} ${CLIENT_SOURCES} ${SERVER_SOURCES} ${BOTLIB_SOURCES}
