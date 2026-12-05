@@ -4,6 +4,7 @@
 #include "client/client.h"
 #include "board_buttons.h"
 #include "board_console.h"
+#include "board_network.h"
 #include "board_platform.h"
 #include "stm32h7xx_hal.h"
 #include "swgl_display.h"
@@ -14,6 +15,7 @@ extern unsigned char __ioq3_heap_start[], __ioq3_heap_end[];
 
 static unsigned char *heap_break;
 #define GAME_SD_PATH "0:/ioquake3"
+#define DHCP_WAIT_MS 10000U
 
 static char install_path[] = GAME_SD_PATH;
 static char home_path[] = GAME_SD_PATH "/appdata";
@@ -40,6 +42,25 @@ static void game_halt(void)
 }
 
 
+static bool wait_for_dhcp(void)
+{
+    if (!board_network_init()) {
+        return false;
+    }
+
+    puts("Waiting up to 10 seconds for DHCP...");
+    const uint32_t start = HAL_GetTick();
+    do {
+        board_network_poll();
+        if (board_network_ready()) {
+            return true;
+        }
+        HAL_Delay(1U);
+    } while (HAL_GetTick() - start < DHCP_WAIT_MS);
+
+    return false;
+}
+
 void board_game_run(void)
 {
 #ifdef IOQ3_STM32_GAME_XIP
@@ -53,8 +74,7 @@ void board_game_run(void)
     char command[] =
         "+set dedicated 0 +set sv_maxclients 1 +set bot_enable 0 "
         "+set r_vertexLight 1 +set r_dynamiclight 0 +set r_picmip 3 +set r_primitives 2 "
-        "+set cg_drawGun 1 +set com_introplayed 1 +set cg_drawfps 1 "
-        "+map q3dm17";
+        "+set cg_drawGun 1 +set com_introplayed 1 +set cg_drawfps 1";
 
     memcpy(__ioq3_data_start, __ioq3_data_load,
            (uintptr_t)__ioq3_data_end - (uintptr_t)__ioq3_data_start);
@@ -63,8 +83,11 @@ void board_game_run(void)
     install_path[0] = home_path[0] = board_storage_volume()[0];
 
     board_game_stage = BOARD_GAME_INITIALIZING;
+    const bool dhcp_ready = wait_for_dhcp();
     puts("Starting ioquake3 on CM7...");
     Com_Init(command);
+    NET_Init();
+    Cbuf_AddText(dhcp_ready ? "connect 10.73.2.226:27965\n" : "map q3dm17\n");
 
     const int32_t input_status = board_buttons_init();
     if (input_status != 0) {
@@ -74,10 +97,6 @@ void board_game_run(void)
     board_game_stage = BOARD_GAME_LOADING;
     for (;;) {
         Com_Frame();
-        const char *error = Cvar_VariableString("com_errorMessage");
-        if (*error) {
-            Sys_Error("%s", error);
-        }
         if (clc.state == CA_ACTIVE) {
             board_game_stage = BOARD_GAME_PLAYING;
             board_game_frames++;

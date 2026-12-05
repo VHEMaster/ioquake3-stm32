@@ -43,7 +43,7 @@ target_compile_definitions(ioq3-engine PRIVATE
 if(NOT IOQ3_STM32_AUDIO_BUFFER_MS STREQUAL "")
     target_compile_definitions(ioq3-engine PRIVATE IOQ3_STM32_AUDIO_BUFFER_MS=${IOQ3_STM32_AUDIO_BUFFER_MS})
 endif()
-target_link_libraries(ioq3-engine PRIVATE stm32-cm7-options swgl-portable)
+target_link_libraries(ioq3-engine PRIVATE stm32-cm7-options swgl-portable lwip-static)
 target_compile_options(ioq3-engine PRIVATE -O3)
 target_compile_options(swgl-portable PRIVATE -O3)
 

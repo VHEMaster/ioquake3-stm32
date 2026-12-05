@@ -180,7 +180,7 @@ cmake --preset stm32-game
 cmake --build --preset stm32-game
 ```
 
-Put the extracted game data in `ioquake3/baseq3` on the FAT microSD. The port needs `default.cfg`, the game assets, and `maps/pro-q3dm13.bsp` in that directory. Use the already prepared baseq3 data from the desktop port or the board map probe.
+Put the extracted game data in `ioquake3/baseq3` on the FAT microSD. The port needs `default.cfg`, the game assets, and the map selected by the server or the default local map `maps/q3dm17.bsp`. Use the already prepared baseq3 data from the desktop port or the board map probe.
 
 Both CM7 game presets use a 512 KiB stack in AXI SRAM for the large ioquake3 map-loading workspaces.
 
@@ -188,10 +188,27 @@ CM7 enables I-cache and D-cache after initializing the external memory and its M
 
 Debug or program `build/stm32-game/ioq3-CM7.elf` with ST-LINK through AP0. The ELF uses flash in both banks and leaves the first 128 KiB sector of bank 2 for the current CM4 image. Use the ELF with sector erase so the programmer skips that sector. Option bytes stay at their existing settings.
 
-The firmware shows the LCD console during initialization, starts a local server and automatically runs `devmap pro-q3dm13`. swGL renders at 400 × 240 and presents on the 800 × 480 LCD. The CM7 board buttons provide game input. The game can play RoQ cinematics from the SD card. Game audio uses the headphone jack (CN11). RoQ video plays without audio on STM32. Bots and external networking are disabled in this build. Check `board_game_stage == BOARD_GAME_PLAYING` and an increasing `board_game_frames` in CubeIDE. On an engine error, inspect `board_game_error` or read the message on the LCD.
-
+The firmware shows the LCD console during initialization, waits for DHCP before initializing ioquake3 and falls back to a local `q3dm17` game if DHCP is unavailable. swGL renders at 400 × 240 and presents on the 800 × 480 LCD. The CM7 board buttons provide game input. The game can play RoQ cinematics from the SD card. Game audio uses the headphone jack (CN11). RoQ video plays without audio on STM32. Bots are disabled in the default local game. Check `board_game_stage == BOARD_GAME_PLAYING` and an increasing `board_game_frames` in CubeIDE. On a fatal engine error, inspect `board_game_error` or read the message on the LCD.
 
 Game memory uses the ioquake3 zone and hunk as well as the Newlib heap in SDRAM. The zone and Newlib both reuse freed allocations, while the hunk retains level data until it is cleared. The RoQ decoder allocates its frame buffers, codebooks and file workspace from the SDRAM heap when playback starts and frees them when the last cinematic closes.
+
+#### Play on a LAN server
+
+Connect the board's Ethernet jack to a network with a DHCP server. On the server
+use the same baseq3 assets and protocol as the board build. Use `sv_pure 0` for
+the STM32 loose-file data pack. For example:
+
+```sh
+ioq3ded +set dedicated 1 +set net_port 27965 +set sv_pure 0 +map q3dm17
+```
+
+Before initializing the engine, the firmware polls Ethernet and waits up to
+10 seconds for DHCP. With a lease it queues `connect 10.73.2.226:27965` after
+engine initialization. If Ethernet initialization fails or DHCP times out, it
+queues `map q3dm17` instead. The STM32 transport uses IPv4 addresses.
+`stm32_ipv4` exposes the current DHCP address,
+and `board_ethernet_status` shows the initialization code, PHY link and
+driver error counters in the debugger.
 
 ### CM7 headphone audio
 
