@@ -14,6 +14,16 @@
 
 namespace SWGL {
 
+    template<typename Command, typename... Args>
+    static void submitClear(DrawThread &thread, Args... args) {
+#ifdef SWGL_SYNC_DRAW
+        Command command(args...);
+        command.execute(&thread);
+#else
+        thread.addCommand(std::make_unique<Command>(args...));
+#endif
+    }
+
     Renderer::Renderer() {
 
         m_drawThreads.resize(SWGL_NUM_DRAW_THREADS);
@@ -44,17 +54,9 @@ namespace SWGL {
 
         for (auto i = 0U; i < SWGL_NUM_DRAW_THREADS; i++) {
 
-            m_drawThreads[i]->addCommand(
-
-                std::make_unique<CommandClearColor>(
-
-                    clearColor,
-                    scissor.getMinX(),
-                    scissor.getMinY(),
-                    scissor.getMaxX(),
-                    scissor.getMaxY()
-                )
-            );
+            submitClear<CommandClearColor>(*m_drawThreads[i], clearColor,
+                scissor.getMinX(), scissor.getMinY(),
+                scissor.getMaxX(), scissor.getMaxY());
         }
     }
 
@@ -67,17 +69,9 @@ namespace SWGL {
 
         for (auto i = 0U; i < SWGL_NUM_DRAW_THREADS; i++) {
 
-            m_drawThreads[i]->addCommand(
-
-                std::make_unique<CommandClearDepth>(
-
-                    clearDepth,
-                    scissor.getMinX(),
-                    scissor.getMinY(),
-                    scissor.getMaxX(),
-                    scissor.getMaxY()
-                 )
-            );
+            submitClear<CommandClearDepth>(*m_drawThreads[i], clearDepth,
+                scissor.getMinX(), scissor.getMinY(),
+                scissor.getMaxX(), scissor.getMaxY());
         }
     }
 
@@ -88,11 +82,16 @@ namespace SWGL {
         auto &texManager = context.getTextureManager();
 
 
+#ifdef SWGL_SYNC_DRAW
+        TriangleDrawCallState state;
+        auto *drawState = &state;
+#else
         // Create the data that is shared by different drawing threads
         // and is used to draw the triangles
         auto drawState = std::make_shared<TriangleDrawCallState>();
 
         drawState->triangles = std::move(triangles);
+#endif
         drawState->scissor = scissor;
         drawState->polygonOffset = context.getPolygonOffset();
         drawState->depthTesting = context.getDepthTesting();
@@ -129,6 +128,11 @@ namespace SWGL {
         }
 
 
+#ifdef SWGL_SYNC_DRAW
+        static_assert(SWGL_NUM_DRAW_THREADS == 1U, "Synchronous drawing requires one draw buffer");
+        CommandDrawTriangle command(state, triangles);
+        command.execute(m_drawThreads[0].get());
+#else
         // Figure out which triangle must be rendered by which thread
         std::array<std::vector<int>, SWGL_NUM_DRAW_THREADS> bins;
 
@@ -200,6 +204,7 @@ namespace SWGL {
                 );
             }
         }
+#endif
     }
 
     void Renderer::finish() {

@@ -129,9 +129,13 @@ namespace SWGL {
         auto writeDepthAfterDepthTest = depthTesting.isWriteEnabled() && !writeDepthAfterAlphaTest;
         auto &textureState = m_state->textures;
 
+#ifdef SWGL_SYNC_DRAW
+        for (auto &t : m_triangles) {
+#else
         for (auto triangleIdx : m_indices) {
 
             auto &t = m_state->triangles[triangleIdx];
+#endif
             auto &v1 = t.v[0];
             auto &v2 = t.v[1];
             auto &v3 = t.v[2];
@@ -178,6 +182,13 @@ namespace SWGL {
                 //       are uneven. An example would be minXY=(1, 1) and maxXY=(7, 7)
                 scissor.cut(minX, minY, maxX, maxY);
             }
+
+#ifdef SWGL_SYNC_DRAW
+            if (minX >= maxX || minY >= maxY) {
+
+                continue;
+            }
+#endif
 
             // Make sure that we rasterize at the beginning of a quad (which is 2x2 pixel).
             // Then determine the width of the bounding box in full quads.

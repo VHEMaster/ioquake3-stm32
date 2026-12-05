@@ -33,9 +33,17 @@ namespace SWGL {
 
     bool Clipper::clipTriangles(TriangleList &triangles) {
 
+#ifdef SWGL_SYNC_DRAW
+        auto &outputList = m_clippedTriangles;
+        bool changed = false;
+        for (auto it = triangles.begin(); it != triangles.end(); ++it) {
+
+            auto &t = *it;
+#else
         std::vector<Triangle> outputList;
 
         for (auto &t : triangles) {
+#endif
 
             // Generate the Sutherland-Hodgman style clipcodes to determine if the
             // triangle must be clipped against a plane of the view frustum.
@@ -76,6 +84,20 @@ namespace SWGL {
                 }
             }
 
+#ifdef SWGL_SYNC_DRAW
+            // Keep the original batch in place if it needs no clipping.
+            if (!changed) {
+
+                if (clipAnd == Clipcode::None && clipOr == Clipcode::None) {
+
+                    continue;
+                }
+
+                outputList.insert(outputList.end(), triangles.begin(), it);
+                changed = true;
+            }
+#endif
+
             // Only process triangles that are not completely outside the view frustum
             if (clipAnd == Clipcode::None) {
 
@@ -94,6 +116,15 @@ namespace SWGL {
             }
         }
 
+#ifdef SWGL_SYNC_DRAW
+        if (changed) {
+
+            triangles.swap(outputList);
+            outputList.clear();
+        }
+
+        return !triangles.empty();
+#else
         if (!outputList.empty()) {
 
             triangles = std::move(outputList);
@@ -101,12 +132,20 @@ namespace SWGL {
         }
 
         return false;
+#endif
     }
 
     void Clipper::clipTriangle(Triangle &t, unsigned int clipcode, TriangleList &out) {
 
+#ifdef SWGL_SYNC_DRAW
+        auto &vInList = m_clipVertices[0];
+        auto &vOutList = m_clipVertices[1];
+        vInList.assign(t.v, t.v + 3);
+        vOutList.clear();
+#else
         std::vector<Vertex> vInList{t.v[0], t.v[1], t.v[2]};
         std::vector<Vertex> vOutList;
+#endif
 
         while (clipcode != 0U) {
 #if defined(_MSC_VER)

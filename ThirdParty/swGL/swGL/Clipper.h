@@ -46,5 +46,9 @@ namespace SWGL {
     private:
         Vector m_clipPlaneEqs[6 + SWGL_MAX_CLIP_PLANES];
         unsigned int m_userPlaneEnableMask;
+#ifdef SWGL_SYNC_DRAW
+        TriangleList m_clippedTriangles;
+        std::vector<Vertex> m_clipVertices[2];
+#endif
     };
 }
