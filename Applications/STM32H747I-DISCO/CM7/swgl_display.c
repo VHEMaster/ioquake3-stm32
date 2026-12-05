@@ -1,5 +1,6 @@
 #include <string.h>
 
+#include "board_console.h"
 #include "board_platform.h"
 #include "Portable.h"
 #include "stm32h7xx.h"
@@ -13,6 +14,7 @@ void board_swgl_present(void)
         return;
     }
 
+    board_console_stop();
     uint16_t scanline[BOARD_SWGL_WIDTH * 2U];
     uint8_t *destination = (uint8_t *)board_framebuffer.pixels;
     for (unsigned int y = 0; y < BOARD_SWGL_HEIGHT; y++) {

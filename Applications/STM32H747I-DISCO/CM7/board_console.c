@@ -186,9 +186,10 @@ void board_console_error_line(const char *text)
     if (!console_active) {
         console_active = true;
         cursor_column = 0U;
-        cursor_row = console_rows - 1U;
-        memset(console_line(CONSOLE_MARGIN + cursor_row * Font16.Height), 0,
-               (size_t)Font16.Height * board_framebuffer.pitch_bytes);
+        cursor_row = 0U;
+        console_line_started = false;
+        memset(board_framebuffer.pixels, 0,
+               (size_t)board_framebuffer.height * board_framebuffer.pitch_bytes);
     } else if (console_line_started) {
         console_newline();
     }

@@ -198,6 +198,12 @@ static void InitOpenGL( void )
 
 		// OpenGL driver constants
 		qglGetIntegerv( GL_MAX_TEXTURE_SIZE, &temp );
+#ifdef IOQ3_PLATFORM_STM32
+		// swGL keeps an RGBA copy of every mip level in the board heap.
+		if ( temp > 128 ) {
+			temp = 128;
+		}
+#endif
 		glConfig.maxTextureSize = temp;
 
 		// stubbed or broken drivers may have reported 0...

@@ -360,9 +360,15 @@ CONNECTIONLESS COMMANDS
 ==============================================================================
 */
 
-// This is deliberately quite large to make it more of an effort to DoS
+#ifdef IOQ3_PLATFORM_STM32
+// The board has no external network transport.
+#define MAX_BUCKETS			64
+#define MAX_HASHES			64
+#else
+// This is deliberately quite large to protect against denial of service.
 #define MAX_BUCKETS			16384
 #define MAX_HASHES			1024
+#endif
 
 static leakyBucket_t buckets[ MAX_BUCKETS ];
 static leakyBucket_t *bucketHashes[ MAX_HASHES ];

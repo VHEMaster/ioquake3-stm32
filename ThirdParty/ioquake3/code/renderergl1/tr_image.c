@@ -611,10 +611,14 @@ static void Upload32( unsigned *data,
 	// scale both axis down equally so we don't have to
 	// deal with a half mip resampling
 	//
-	while ( scaled_width > glConfig.maxTextureSize
-		|| scaled_height > glConfig.maxTextureSize ) {
-		scaled_width >>= 1;
-		scaled_height >>= 1;
+	while ( glConfig.maxTextureSize > 0 &&
+		( scaled_width > glConfig.maxTextureSize || scaled_height > glConfig.maxTextureSize ) ) {
+		if ( scaled_width > 1 ) {
+			scaled_width >>= 1;
+		}
+		if ( scaled_height > 1 ) {
+			scaled_height >>= 1;
+		}
 	}
 
 	scaledBuffer = ri.Hunk_AllocateTempMemory( sizeof( unsigned ) * scaled_width * scaled_height );

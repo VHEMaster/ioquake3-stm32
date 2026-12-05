@@ -71,10 +71,7 @@ void board_game_run(void)
             Sys_Error("%s", error);
         }
         if (clc.state == CA_ACTIVE) {
-            if (board_game_stage != BOARD_GAME_PLAYING) {
-                board_console_stop();
-                board_game_stage = BOARD_GAME_PLAYING;
-            }
+            board_game_stage = BOARD_GAME_PLAYING;
             board_game_frames++;
         }
     }

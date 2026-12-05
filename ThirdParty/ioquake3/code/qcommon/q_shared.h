@@ -1415,7 +1415,12 @@ typedef enum _flag_status {
 
 
 
+/* The STM32 network backend only handles loopback packets. */
+#ifdef IOQ3_PLATFORM_STM32
+#define	MAX_GLOBAL_SERVERS				16
+#else
 #define	MAX_GLOBAL_SERVERS				4096
+#endif
 #define	MAX_OTHER_SERVERS					128
 #define MAX_PINGREQUESTS					32
 #define MAX_SERVERSTATUSREQUESTS	16

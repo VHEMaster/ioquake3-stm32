@@ -3,7 +3,6 @@
 #include <cstdio>
 
 extern "C" {
-#include "board_console.h"
 #include "board_platform.h"
 }
 
@@ -54,7 +53,6 @@ extern "C" void board_swgl_demo(void) {
     glDrv_glOrtho(-1.0, 1.0, -0.6, 0.6, -1.0, 1.0);
     glDrv_glMatrixMode(GL_MODELVIEW);
 
-    board_console_stop();
     const uint32_t start = board_milliseconds();
     for (;;) {
         const uint32_t frameStart = board_milliseconds();
