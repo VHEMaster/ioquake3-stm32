@@ -1,5 +1,5 @@
-# Generate GNU ld sections for the game archives. The section script must be
-# placed before the default .data/.bss rules so those do not claim the inputs.
+# Hosted executables augment the default linker script. For firmware, include
+# the generated fragments inside SECTIONS before the ordinary .data/.bss rules.
 function(ioq3_static_vm_linker_script output)
     set(data_placement "")
     set(bss_placement "")
@@ -8,8 +8,8 @@ function(ioq3_static_vm_linker_script output)
         set(bss_placement " > ${ARGV1}")
     endif()
 
-    set(data_script "SECTIONS\n{\n")
-    set(bss_script "SECTIONS\n{\n")
+    set(data_script "")
+    set(bss_script "")
     foreach(module IN ITEMS game cgame ui)
         string(APPEND data_script
             "  .ioq3_${module}_data : ALIGN(32)\n"
@@ -27,8 +27,10 @@ function(ioq3_static_vm_linker_script output)
             "    ioq3_${module}_bss_end = .;\n"
             "  }${bss_placement}\n")
     endforeach()
-    string(APPEND data_script "}\nINSERT BEFORE .data;\n")
-    string(APPEND bss_script "}\nINSERT BEFORE .bss;\n")
+    if(ARGC EQUAL 1)
+        set(data_script "SECTIONS\n{\n${data_script}}\nINSERT BEFORE .data;\n")
+        set(bss_script "SECTIONS\n{\n${bss_script}}\nINSERT BEFORE .bss;\n")
+    endif()
     file(CONFIGURE OUTPUT "${output}-data.ld" CONTENT "${data_script}" @ONLY)
     file(CONFIGURE OUTPUT "${output}-bss.ld" CONTENT "${bss_script}" @ONLY)
 endfunction()

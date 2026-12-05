@@ -86,7 +86,9 @@ cmake --build --preset host-static-debug
 ctest --preset host-static-debug
 ```
 
-This build uses the same GL1 engine with `qagame`, `cgame` and `ui` linked into the executable. The static VM dispatcher supports baseq3 and bypasses module DLLs and QVMs. The VM dispatcher restores each module's writable image before first use, after a free/recreate cycle and between shutdown and init on map restart. It zeroes the module's BSS and restores its initialized data, including relocated pointers captured before any module runs. An already active module keeps its state when acquired again. The desktop filesystem retains ZIP/PK3 support. Servers started by this preset use `sv_pure 0`, including when a map is launched from the menu.
+This build uses the same GL1 engine with `qagame`, `cgame` and `ui` linked into the executable. The static VM dispatcher supports baseq3 and bypasses module DLLs and QVMs. The VM dispatcher restores each module's writable image before first use, after a free/recreate cycle and between shutdown and init on map restart. It zeroes the module's BSS and restores its initialized data, including relocated pointers captured before any module runs. An already active module keeps its state when acquired again.
+
+The STM32 linker fragments for a future static game build require a `VM_RAM` region and a `FLASH` region. Include `static-baseq3-vm-data.ld` and `static-baseq3-vm-bss.ld` inside the firmware's `SECTIONS`, before the ordinary `.data` and `.bss` rules. The firmware reset path uses the flash load addresses directly. The current CM7 collision probe has no game VM. The desktop filesystem retains ZIP/PK3 support. Servers started by this preset use `sv_pure 0`, including when a map is launched from the menu.
 
 With the game archives already available, run these commands from the repository root. The asset script resolves a relative `-Destination` from the current PowerShell location.
 

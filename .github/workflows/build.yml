@@ -91,6 +91,7 @@ jobs:
         with:
           lfs: false
       - run: sudo apt-get update && sudo apt-get install -y ninja-build gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-dev
+      - run: python3 Tests/check_static_vm_arm_layout.py
       - run: cmake --preset stm32-debug
       - run: cmake --build --preset stm32-debug
       - run: cmake --build --preset stm32-middleware

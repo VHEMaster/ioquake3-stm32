@@ -46,8 +46,12 @@ function(link_static_baseq3 engine)
     endif()
     target_link_libraries(${engine} PRIVATE ${static_game_modules})
     if(NOT MSVC)
-        target_link_options(${engine} PRIVATE
-            "LINKER:-T,${static_vm_linker}-data.ld" "LINKER:-T,${static_vm_linker}-bss.ld")
+        if(NOT CMAKE_SYSTEM_NAME STREQUAL "Generic")
+            target_link_options(${engine} PRIVATE
+                "LINKER:-T,${static_vm_linker}-data.ld" "LINKER:-T,${static_vm_linker}-bss.ld")
+        else()
+            target_link_options(${engine} PRIVATE "LINKER:-L,${CMAKE_CURRENT_BINARY_DIR}")
+        endif()
         set_property(TARGET ${engine} APPEND PROPERTY LINK_DEPENDS
             "${static_vm_linker}-data.ld" "${static_vm_linker}-bss.ld")
     endif()
