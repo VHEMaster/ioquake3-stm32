@@ -58,15 +58,10 @@ namespace SWGL {
             return _mm_xor_ps(_mm_castsi128_ps(_mm_set1_epi32(0x80000000)), value);
         }
 
-        // The caller guarantees that finite inputs round to signed 32-bit integers.
-        template<bool AllowNaN = false>
+        // The caller guarantees finite inputs and signed 32-bit results.
         INLINED QInt roundToIntInRange(QFloat value) {
 #if defined(SWGL_SYNC_DRAW) && defined(SWGL_SCALAR) && defined(__ARM_FP) && (__ARM_FP & 4)
             return scalarMap<QInt>(value, [](float lane) -> uint32_t {
-                if constexpr (AllowNaN) {
-                    if (lane != lane) { return 0x80000000U; }
-                }
-
                 uint32_t rounded;
                 // VCVTR uses FPSCR rounding, as does nearbyint.
                 __asm__("vcvtr.s32.f32 %0, %1" : "=t"(rounded) : "t"(lane));
@@ -74,6 +69,18 @@ namespace SWGL {
             });
 #else
             return _mm_cvtps_epi32(value);
+#endif
+        }
+
+        INLINED QInt floorToIntInRange(QFloat value) {
+#if defined(SWGL_SYNC_DRAW) && defined(SWGL_SCALAR) && defined(__ARM_FP) && (__ARM_FP & 4)
+            return scalarMap<QInt>(value, [](float lane) {
+                uint32_t rounded;
+                __asm__("vcvtm.s32.f32 %0, %1" : "=t"(rounded) : "t"(lane));
+                return rounded;
+            });
+#else
+            return _mm_cvttps_epi32(_mm_round_ps(value, _MM_FROUND_TO_NEG_INF | _MM_FROUND_NO_EXC));
 #endif
         }
 

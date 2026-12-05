@@ -70,11 +70,19 @@ namespace SWGL {
         // Scale u and v according to the textures dimensions
         QFloat scaledU = _mm_sub_ps(_mm_mul_ps(texCoords.s, _mm_cvtepi32_ps(width)), _mm_set1_ps(0.5f));
         QFloat scaledV = _mm_sub_ps(_mm_mul_ps(texCoords.t, _mm_cvtepi32_ps(height)), _mm_set1_ps(0.5f));
+#ifdef SWGL_SYNC_DRAW
+        // Quake supplies finite UVs within the signed texel index range.
+        QInt texelX0 = SIMD::floorToIntInRange(scaledU);
+        QInt texelY0 = SIMD::floorToIntInRange(scaledV);
+        QFloat flooredU = _mm_cvtepi32_ps(texelX0);
+        QFloat flooredV = _mm_cvtepi32_ps(texelY0);
+#else
         QFloat flooredU = SIMD::floor(scaledU);
         QFloat flooredV = SIMD::floor(scaledV);
 
         QInt texelX0 = _mm_cvttps_epi32(flooredU);
         QInt texelY0 = _mm_cvttps_epi32(flooredV);
+#endif
         QInt texelX1 = _mm_add_epi32(texelX0, _mm_set1_epi32(1));
         QInt texelY1 = _mm_add_epi32(texelY0, _mm_set1_epi32(1));
 
@@ -87,10 +95,10 @@ namespace SWGL {
         // Calculate the blending weights as Q1.8 fixed point values
         const QFloat shift = _mm_set1_ps(256.0f);
         // Non-finite coordinates can produce NaN weights after taking the fractional part.
-        QInt wx1y1 = SIMD::roundToIntInRange<true>(_mm_mul_ps(_mm_mul_ps(fracX0, fracY0), shift));
-        QInt wx0y1 = SIMD::roundToIntInRange<true>(_mm_mul_ps(_mm_mul_ps(fracX1, fracY0), shift));
-        QInt wx1y0 = SIMD::roundToIntInRange<true>(_mm_mul_ps(_mm_mul_ps(fracX0, fracY1), shift));
-        QInt wx0y0 = SIMD::roundToIntInRange<true>(_mm_mul_ps(_mm_mul_ps(fracX1, fracY1), shift));
+        QInt wx1y1 = SIMD::roundToIntInRange(_mm_mul_ps(_mm_mul_ps(fracX0, fracY0), shift));
+        QInt wx0y1 = SIMD::roundToIntInRange(_mm_mul_ps(_mm_mul_ps(fracX1, fracY0), shift));
+        QInt wx1y0 = SIMD::roundToIntInRange(_mm_mul_ps(_mm_mul_ps(fracX0, fracY1), shift));
+        QInt wx0y0 = SIMD::roundToIntInRange(_mm_mul_ps(_mm_mul_ps(fracX1, fracY1), shift));
 
         // TODO: Implement the wrapping modes correctly!
 
@@ -169,8 +177,8 @@ namespace SWGL {
         QInt wrapHeight = _mm_set1_epi32(texMipMap.height - 1);
 
         // Scale u and v according to the texture dimension
-        QInt scaledU = _mm_cvttps_epi32(SIMD::floor(_mm_mul_ps(texCoords.s, _mm_cvtepi32_ps(width))));
-        QInt scaledV = _mm_cvttps_epi32(SIMD::floor(_mm_mul_ps(texCoords.t, _mm_cvtepi32_ps(height))));
+        QInt scaledU = SIMD::floorToIntInRange(_mm_mul_ps(texCoords.s, _mm_cvtepi32_ps(width)));
+        QInt scaledV = SIMD::floorToIntInRange(_mm_mul_ps(texCoords.t, _mm_cvtepi32_ps(height)));
 
         // TODO: Implement the wrapping modes correctly!
 
