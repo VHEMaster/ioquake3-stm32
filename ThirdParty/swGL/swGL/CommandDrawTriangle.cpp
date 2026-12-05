@@ -247,12 +247,36 @@ namespace SWGL {
             DEFINE_GRADIENT(texT[SWGL_MAX_TEXTURE_UNITS]);
             DEFINE_GRADIENT(texR[SWGL_MAX_TEXTURE_UNITS]);
             DEFINE_GRADIENT(texQ[SWGL_MAX_TEXTURE_UNITS]);
+#ifdef SWGL_SYNC_DRAW
+            bool usePositionReciprocal[SWGL_MAX_TEXTURE_UNITS];
+#endif
             for (auto i = 0U; i < SWGL_MAX_TEXTURE_UNITS; i++) {
 
+#ifdef SWGL_SYNC_DRAW
+                if (!textureState[i].texData) {
+
+                    continue;
+                }
+
+                usePositionReciprocal[i] = v1.texCoord[i].w() == v1.posObj.w() &&
+                                           v2.texCoord[i].w() == v2.posObj.w() &&
+                                           v3.texCoord[i].w() == v3.posObj.w();
+#endif
                 SETUP_GRADIENT_EQ(texS[i], v1.texCoord[i].x(), v2.texCoord[i].x(), v3.texCoord[i].x());
                 SETUP_GRADIENT_EQ(texT[i], v1.texCoord[i].y(), v2.texCoord[i].y(), v3.texCoord[i].y());
+#ifdef SWGL_SYNC_DRAW
+                if (!textureState[i].is2D) {
+
+                    SETUP_GRADIENT_EQ(texR[i], v1.texCoord[i].z(), v2.texCoord[i].z(), v3.texCoord[i].z());
+                }
+                if (!usePositionReciprocal[i]) {
+
+                    SETUP_GRADIENT_EQ(texQ[i], v1.texCoord[i].w(), v2.texCoord[i].w(), v3.texCoord[i].w());
+                }
+#else
                 SETUP_GRADIENT_EQ(texR[i], v1.texCoord[i].z(), v2.texCoord[i].z(), v3.texCoord[i].z());
                 SETUP_GRADIENT_EQ(texQ[i], v1.texCoord[i].w(), v2.texCoord[i].w(), v3.texCoord[i].w());
+#endif
             }
 
             //
@@ -377,10 +401,22 @@ namespace SWGL {
                             }
 
                             // Get texture sample
+#ifdef SWGL_SYNC_DRAW
+                            QFloat rcpQ = usePositionReciprocal[texUnit] ? w :
+                                _mm_div_ps(_mm_set1_ps(1.0f), GET_GRADIENT_VALUE_AFFINE(texQ[texUnit]));
+#else
                             QFloat rcpQ = _mm_div_ps(_mm_set1_ps(1.0f), GET_GRADIENT_VALUE_AFFINE(texQ[texUnit]));
+#endif
                             texCoords.s = _mm_mul_ps(rcpQ, GET_GRADIENT_VALUE_AFFINE(texS[texUnit]));
                             texCoords.t = _mm_mul_ps(rcpQ, GET_GRADIENT_VALUE_AFFINE(texT[texUnit]));
+#ifdef SWGL_SYNC_DRAW
+                            if (!texState.is2D) {
+
+                                texCoords.r = _mm_mul_ps(rcpQ, GET_GRADIENT_VALUE_AFFINE(texR[texUnit]));
+                            }
+#else
                             texCoords.r = _mm_mul_ps(rcpQ, GET_GRADIENT_VALUE_AFFINE(texR[texUnit]));
+#endif
                             texState.texData->sampleTexels(texState.texParams, texCoords, texColor);
 
                             // Execute the texturing function
