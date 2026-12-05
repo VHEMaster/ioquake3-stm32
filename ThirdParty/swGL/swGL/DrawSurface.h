@@ -31,7 +31,11 @@ namespace SWGL {
     public:
         void setSurface(NativeSurface surface);
 #ifdef SWGL_HEADLESS
+#ifdef SWGL_STM32_TOP_DOWN
+        const unsigned int *getPixels() const { return m_buffer[0]->getColor(); }
+#else
         const unsigned int *getPixels() const { return m_unswizzledColor.data(); }
+#endif
         int getPixelStride() const { return m_storageWidth; }
 #else
         HDC getHDC() { return m_hdc; }
@@ -78,7 +82,9 @@ namespace SWGL {
         int m_height;
 
     private:
+#ifndef SWGL_STM32_TOP_DOWN
         ColorBuffer m_unswizzledColor;
+#endif
 
     private:
         int m_numBuffersInX;

@@ -53,6 +53,12 @@ namespace SWGL {
         unsigned int *getColor() { return m_color.data(); }
         unsigned int *getDepth() { return m_depth.data(); }
 
+#ifdef SWGL_STM32_TOP_DOWN
+        unsigned int *getColorRow(int y) {
+            return m_color.data() + (m_maxY - 1 - y) * m_width;
+        }
+#endif
+
     public:
         void unswizzleColor(unsigned int *dst, int dstWidth) {
 
@@ -61,7 +67,25 @@ namespace SWGL {
 
         void clearColor(unsigned int value, int minX, int minY, int maxX, int maxY) {
 
+#ifdef SWGL_STM32_TOP_DOWN
+            minX = std::max(minX, m_minX) - m_minX;
+            maxX = std::min(maxX, m_maxX) - m_minX;
+            minY = std::max(minY, m_minY);
+            maxY = std::min(maxY, m_maxY);
+            if (minX >= maxX) {
+                return;
+            }
+            if (minX == 0 && maxX == m_width && minY == m_minY && maxY == m_maxY) {
+                std::fill(m_color.begin(), m_color.end(), value);
+                return;
+            }
+            for (int y = minY; y < maxY; ++y) {
+                auto *row = getColorRow(y);
+                std::fill(row + minX, row + maxX, value);
+            }
+#else
             clear(m_color.data(), value, minX, minY, maxX, maxY);
+#endif
         }
 
         void clearDepth(unsigned int value, int minX, int minY, int maxX, int maxY) {

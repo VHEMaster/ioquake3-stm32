@@ -195,7 +195,9 @@ namespace SWGL {
             ptrdiff_t bufferOffset = (startX << 1) + (startY * drawBuffer.getWidth());
             ptrdiff_t bufferStride = (drawBuffer.getWidth() - width) << 1;
 
+#ifndef SWGL_STM32_TOP_DOWN
             auto colorBuffer = drawBuffer.getColor() + bufferOffset;
+#endif
             auto depthBuffer = drawBuffer.getDepth() + bufferOffset;
 
             //
@@ -736,7 +738,14 @@ namespace SWGL {
                         //
                         // Blending with the color buffer
                         //
+#ifdef SWGL_STM32_TOP_DOWN
+                        const int column = x - drawBuffer.getMinX();
+                        auto *bottom = drawBuffer.getColorRow(y) + column;
+                        auto *top = bottom - drawBuffer.getWidth();
+                        QInt quadBackbuffer = _mm_set_epi32(top[1], top[0], bottom[1], bottom[0]);
+#else
                         QInt quadBackbuffer = _mm_load_si128(reinterpret_cast<QInt *>(colorBuffer));
+#endif
                         QInt quadBlendingResult;
 
                         if (blending.isEnabled()) {
@@ -897,11 +906,19 @@ namespace SWGL {
                         //
                         // Store final color in the color buffer
                         //
+#ifdef SWGL_STM32_TOP_DOWN
+                        const auto color = SIMD::blend(quadBackbuffer, quadBlendingResult, fragmentMask);
+                        bottom[0] = SIMD::extract<0>(color);
+                        bottom[1] = SIMD::extract<1>(color);
+                        top[0] = SIMD::extract<2>(color);
+                        top[1] = SIMD::extract<3>(color);
+#else
                         _mm_store_si128(
 
                             reinterpret_cast<QInt *>(colorBuffer),
                             SIMD::blend(quadBackbuffer, quadBlendingResult, fragmentMask)
                         );
+#endif
                     }
 
                 nextQuad:
@@ -912,7 +929,9 @@ namespace SWGL {
                     edgeValue[2] = _mm_add_epi32(edgeValue[2], edgeDX[2]);
 
                     // Update buffer address
+#ifndef SWGL_STM32_TOP_DOWN
                     colorBuffer += 4;
+#endif
                     depthBuffer += 4;
                 }
 
@@ -922,7 +941,9 @@ namespace SWGL {
                 edgeValue[2] = _mm_add_epi32(edgeValue[2], edgeDY[2]);
 
                 // Update buffer address
+#ifndef SWGL_STM32_TOP_DOWN
                 colorBuffer += bufferStride;
+#endif
                 depthBuffer += bufferStride;
             }
         }

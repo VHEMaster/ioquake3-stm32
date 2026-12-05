@@ -75,10 +75,14 @@ namespace SWGL {
             height = std::max((height + 1) & ~1, m_numBuffersInY * 2);
             while (((height / m_numBuffersInY) & 1) != 0) { height += 2; }
 
-            // Init storage in which the unswizzled color buffer gets written into
             m_storageWidth = width;
             m_storageHeight = height;
+#ifdef SWGL_STM32_TOP_DOWN
+            static_assert(SWGL_NUM_DRAW_THREADS == 1, "The STM32 surface requires a single color buffer");
+#else
+            // Init storage in which the unswizzled color buffer gets written into
             m_unswizzledColor.resize(width * height);
+#endif
 
 #ifndef SWGL_HEADLESS
             // Setup bitmap info structure which is needed for SetDIBitsToDevice()
@@ -117,7 +121,7 @@ namespace SWGL {
 
 
     void DrawSurface::swap() {
-
+#ifndef SWGL_STM32_TOP_DOWN
         // Unswizzle color buffer
         auto width = m_storageWidth;
         auto dst = m_unswizzledColor.data();
@@ -152,6 +156,7 @@ namespace SWGL {
 
         // Update hdc dimensions
         updateDimensions();
+#endif
 #endif
     }
 }

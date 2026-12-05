@@ -84,9 +84,10 @@ void board_swgl_present(void)
     uint32_t start = DWT->CYCCNT;
 
     uint16_t scanline[BOARD_SWGL_WIDTH * BOARD_SWGL_SCALE];
-    uint8_t *destination = (uint8_t *)board_framebuffer.pixels;
+    uint8_t *const lcd = (uint8_t *)board_framebuffer.pixels;
+    const size_t row_pitch = board_framebuffer.pitch_bytes;
     for (unsigned int y = 0; y < BOARD_SWGL_HEIGHT; y++) {
-        const unsigned int *row = source + (BOARD_SWGL_HEIGHT - 1U - y) * stride;
+        const unsigned int *row = source + y * stride;
         for (unsigned int x = 0; x < BOARD_SWGL_WIDTH; x++) {
             uint32_t color = row[x];
             uint16_t rgb565 = ((color >> 8) & 0xf800U) | ((color >> 5) & 0x07e0U) |
@@ -95,9 +96,9 @@ void board_swgl_present(void)
               scanline[x * BOARD_SWGL_SCALE + i] = rgb565;
             }
         }
-        for(unsigned int i = 0; i < BOARD_SWGL_SCALE; i++) {
-          memcpy(destination, scanline, sizeof(scanline));
-          destination += board_framebuffer.pitch_bytes;
+        const unsigned int first_row = y * BOARD_SWGL_SCALE;
+        for (unsigned int i = 0; i < BOARD_SWGL_SCALE; i++) {
+            memcpy(lcd + (first_row + i) * row_pitch, scanline, sizeof(scanline));
         }
     }
     SCB_CleanDCache();
