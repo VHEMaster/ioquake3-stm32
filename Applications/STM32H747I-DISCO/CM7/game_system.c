@@ -87,6 +87,9 @@ void board_game_run(void)
     puts("Starting ioquake3 on CM7...");
     Com_Init(command);
     NET_Init();
+    if (dhcp_ready) {
+        Sys_ShowIP();
+    }
     Cbuf_AddText(dhcp_ready ? "connect 10.73.2.226:27965\n" : "map q3dm17\n");
 
     const int32_t input_status = board_buttons_init();

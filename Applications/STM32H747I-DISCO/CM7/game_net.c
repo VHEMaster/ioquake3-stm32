@@ -188,7 +188,7 @@ void NET_Config(qboolean enable)
     if (game_udp != NULL) {
         return;
     }
-    if (!board_network_init()) {
+    if (board_network_interface() == NULL) {
         Com_Printf("Ethernet initialization failed. Local play is available.\n");
         return;
     }
@@ -219,7 +219,6 @@ void NET_Restart_f(void)
 
 void NET_Init(void)
 {
-    Cvar_Get("stm32_ipv4", "", CVAR_ROM);
     Cmd_AddCommand("net_restart", NET_Restart_f);
     NET_Restart_f();
 }
@@ -241,40 +240,17 @@ void Sys_ShowIP(void)
     Com_Printf("Ethernet IPv4 %s, netmask %s, gateway %s\n", ip, mask, gateway);
 }
 
-static void update_network(void)
-{
-    static uint32_t announced_ip;
-    board_network_poll();
-    uint32_t ip = 0;
-    if (board_network_ready()) {
-        ip = ip4_addr_get_u32(netif_ip4_addr(board_network_interface()));
-    }
-
-    if (ip != announced_ip) {
-        announced_ip = ip;
-        if (ip != 0U) {
-            char text[16];
-            ip4addr_ntoa_r(netif_ip4_addr(board_network_interface()), text, sizeof(text));
-            Cvar_Set("stm32_ipv4", text);
-            Sys_ShowIP();
-        } else {
-            Cvar_Set("stm32_ipv4", "");
-            clear_packets();
-            Com_Printf("Ethernet IPv4 lost. Waiting for link and DHCP.\n");
-        }
-    }
-}
-
 void NET_Sleep(int milliseconds)
 {
     const uint32_t start = (uint32_t)Sys_Milliseconds();
     const uint32_t duration = milliseconds > 0 ? (uint32_t)milliseconds : 0U;
     for (;;) {
-        if (game_udp != NULL) {
-            update_network();
-        }
+        board_network_poll();
         if (rx_count != 0U) {
-            break;
+            if (board_network_ready()) {
+                break;
+            }
+            clear_packets();
         }
         const uint32_t elapsed = (uint32_t)Sys_Milliseconds() - start;
         if (elapsed >= duration) {

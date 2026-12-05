@@ -1,6 +1,7 @@
 #include "board_network.h"
 
 #include <stddef.h>
+#include <stdio.h>
 #include <string.h>
 #include "lan8742.h"
 #include "lwip/dhcp.h"
@@ -14,6 +15,7 @@
 #define ETH_BUFFER_SIZE 1536U
 #define RX_SLOT_COUNT (ETH_RX_DESC_CNT + 2U)
 #define LINK_POLL_MS 200U
+#define LAN8742A_PHY_ID 0x0007C130U
 #define ETH_DMA_BUFFER __attribute__((section(".eth_dma"), aligned(32)))
 
 typedef struct rx_slot {
@@ -41,6 +43,11 @@ static uint32_t next_link_poll;
 volatile struct {
     int32_t init_status;
     int32_t phy_link;
+    uint32_t phy_id;
+    int32_t dhcp_start_status;
+    uint32_t dhcp_attempts;
+    uint32_t rx_frames;
+    uint32_t tx_frames;
     uint32_t rx_dropped;
     uint32_t tx_errors;
 } board_ethernet_status;
@@ -69,6 +76,7 @@ static void configure_pins(void)
     };
     HAL_GPIO_Init(GPIOA, &pins); /* REF_CLK, MDIO, CRS_DV */
     pins.Pin = GPIO_PIN_1 | GPIO_PIN_4 | GPIO_PIN_5;
+    /* On MB1248, PC1 reaches Ethernet MDC with SB8 closed and SB21 open. */
     HAL_GPIO_Init(GPIOC, &pins); /* MDC, RXD0, RXD1 */
     pins.Pin = GPIO_PIN_11 | GPIO_PIN_12 | GPIO_PIN_13;
     HAL_GPIO_Init(GPIOG, &pins); /* TX_EN, TXD1, TXD0 */
@@ -116,6 +124,18 @@ static int32_t phy_read(uint32_t addr, uint32_t reg, uint32_t *value)
 static int32_t phy_write(uint32_t addr, uint32_t reg, uint32_t value)
 {
     return HAL_ETH_WritePHYRegister(&ethernet, addr, reg, value) == HAL_OK ? 0 : -1;
+}
+
+static bool verify_phy_id(void)
+{
+    uint32_t id1, id2;
+    if (phy_read(phy.DevAddr, LAN8742_PHYI1R, &id1) != 0 ||
+        phy_read(phy.DevAddr, LAN8742_PHYI2R, &id2) != 0) {
+        return false;
+    }
+    const uint32_t id = (id1 << 16) | (id2 & 0xffffU);
+    board_ethernet_status.phy_id = id;
+    return (id & ~((uint32_t)LAN8742_PHYI2R_REVISION_NBR)) == LAN8742A_PHY_ID;
 }
 
 static int32_t phy_tick(void)
@@ -168,6 +188,7 @@ static err_t eth_link_output(struct netif *netif, struct pbuf *packet)
         restart_mac = true;
         return ERR_IF;
     }
+    board_ethernet_status.tx_frames++;
     return ERR_OK;
 }
 
@@ -192,6 +213,7 @@ static void poll_rx(void)
             break;
         }
 
+        board_ethernet_status.rx_frames++;
         size_t length = 0;
         for (const rx_slot_t *slot = frame; slot != NULL; slot = slot->next) {
             length += slot->length;
@@ -271,9 +293,13 @@ bool board_network_init(void)
 
     lan8742_IOCtx_t bus = { .ReadReg = phy_read, .WriteReg = phy_write, .GetTick = phy_tick };
     if (LAN8742_RegisterBusIO(&phy, &bus) != LAN8742_STATUS_OK ||
-        LAN8742_Init(&phy) != LAN8742_STATUS_OK ||
-        LAN8742_StartAutoNego(&phy) != LAN8742_STATUS_OK) {
+        LAN8742_Init(&phy) != LAN8742_STATUS_OK || !verify_phy_id()) {
         board_ethernet_status.init_status = -2;
+        puts("LAN8742A not detected. Check Ethernet bridges SB8/SB21 (UM2411).");
+        return false;
+    }
+    if (LAN8742_StartAutoNego(&phy) != LAN8742_STATUS_OK) {
+        board_ethernet_status.init_status = -4;
         return false;
     }
 
@@ -310,7 +336,10 @@ void board_network_poll(void)
             start_link(link);
         }
         if (active_link && !dhcp_started) {
-            dhcp_started = dhcp_start(&ethernet_netif) == ERR_OK;
+            board_ethernet_status.dhcp_attempts++;
+            const err_t status = dhcp_start(&ethernet_netif);
+            board_ethernet_status.dhcp_start_status = status;
+            dhcp_started = status == ERR_OK;
         }
     }
 

@@ -194,6 +194,11 @@ Game memory uses the ioquake3 zone and hunk as well as the Newlib heap in SDRAM.
 
 #### Play on a LAN server
 
+On a factory-configured MB1248, PC1 is routed to the digital microphone. To
+route it to the Ethernet PHY's MDC input, close SB8 and open SB21 as shown in
+[UM2411, section 6.7, table 5](https://www.st.com/resource/en/user_manual/dm00504240-discovery-kit-with-stm32h747xi-mcu-stmicroelectronics.pdf).
+This driver polls the PHY, so SB17 and R87 can stay at their default settings.
+
 Connect the board's Ethernet jack to a network with a DHCP server. On the server
 use the same baseq3 assets and protocol as the board build. Use `sv_pure 0` for
 the STM32 loose-file data pack. For example:
@@ -206,9 +211,10 @@ Before initializing the engine, the firmware polls Ethernet and waits up to
 10 seconds for DHCP. With a lease it queues `connect 10.73.2.226:27965` after
 engine initialization. If Ethernet initialization fails or DHCP times out, it
 queues `map q3dm17` instead. The STM32 transport uses IPv4 addresses.
-`stm32_ipv4` exposes the current DHCP address,
-and `board_ethernet_status` shows the initialization code, PHY link and
-driver error counters in the debugger.
+The engine prints the DHCP address after startup when a lease was obtained.
+In the debugger, `board_ethernet_status` exposes the initialization code, PHY
+identifier and link, DHCP start result, and Ethernet frame counters.
+An initialization code of `-2` means the LAN8742A did not respond with its expected ID.
 
 ### CM7 headphone audio
 
