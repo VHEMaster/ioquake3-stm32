@@ -1,6 +1,7 @@
 #include "qcommon/q_shared.h"
 #include "qcommon/qcommon.h"
 #include "game/g_public.h"
+#include "game/bg_public.h"
 #include "cgame/cg_public.h"
 #include "ui/ui_public.h"
 
@@ -13,6 +14,16 @@ static unsigned gameCalls, cgameCalls, uiCalls;
 char *ioq3_game_COM_Parse(char **text);
 char *ioq3_cgame_COM_Parse(char **text);
 char *ioq3_ui_COM_Parse(char **text);
+
+void ioq3_game_COM_BeginParseSession(const char *name);
+void ioq3_cgame_COM_BeginParseSession(const char *name);
+void ioq3_ui_COM_BeginParseSession(const char *name);
+int ioq3_game_COM_GetCurrentParseLine(void);
+int ioq3_cgame_COM_GetCurrentParseLine(void);
+int ioq3_ui_COM_GetCurrentParseLine(void);
+
+extern vec4_t ioq3_game_colorRed, ioq3_cgame_colorRed, ioq3_ui_colorRed;
+extern gitem_t ioq3_game_bg_itemlist[];
 
 static void check(qboolean condition, const char *message);
 
@@ -102,6 +113,43 @@ static intptr_t ui_syscall(intptr_t *args)
     return 0;
 }
 
+static void check_reset(vm_t *game, vm_t *ui)
+{
+    char *initial_classname = ioq3_game_bg_itemlist[1].classname;
+    ioq3_game_bg_itemlist[1].classname = NULL;
+    ioq3_game_COM_BeginParseSession("game");
+    ioq3_cgame_COM_BeginParseSession("cgame");
+    ioq3_ui_COM_BeginParseSession("ui");
+    ioq3_game_colorRed[0] = 0.25f;
+    ioq3_cgame_colorRed[0] = 0.5f;
+    ioq3_ui_colorRed[0] = 0.75f;
+
+    check(VM_Create("qagame", game_syscall, VMI_NATIVE) == game,
+        "Creating a live VM must return its existing handle");
+    check(ioq3_game_colorRed[0] == 0.25f, "Creating a live VM modified its state");
+
+    check(VM_Restart(game, qtrue) == game, "Game failed to restart in place");
+    check(ioq3_game_COM_GetCurrentParseLine() == 0, "Game BSS survived restart");
+    check(ioq3_game_colorRed[0] == 1.0f, "Game initialized data was not restored");
+    check(ioq3_game_bg_itemlist[1].classname == initial_classname,
+        "Game data relocation was not restored");
+
+    check(ioq3_cgame_colorRed[0] == 0.5f && ioq3_ui_colorRed[0] == 0.75f &&
+        ioq3_cgame_COM_GetCurrentParseLine() == 1 && ioq3_ui_COM_GetCurrentParseLine() == 1,
+        "Game restart modified another module");
+
+    VM_Free(cgame);
+    check(VM_Create("cgame", cgame_syscall, VMI_NATIVE) == cgame,
+        "Failed to recreate cgame");
+    check(ioq3_cgame_colorRed[0] == 1.0f && ioq3_cgame_COM_GetCurrentParseLine() == 0,
+        "Client module state survived recreate");
+
+    VM_Free(ui);
+    check(VM_Create("ui", ui_syscall, VMI_NATIVE) == ui, "Failed to recreate UI");
+    check(ioq3_ui_colorRed[0] == 1.0f && ioq3_ui_COM_GetCurrentParseLine() == 0,
+        "UI module state survived recreate");
+}
+
 int main(void)
 {
     VM_Init();
@@ -119,7 +167,7 @@ int main(void)
     check(gameCalls == 1 && cgameCalls == 1 && uiCalls == 1, "Incorrect syscall routing");
     check(!VM_ArgPtr(1), "VM context leaked after dispatch");
 
-    check(VM_Restart(game, qtrue) == game, "Game failed to restart in place");
+    check_reset(game, ui);
     VM_Clear();
     check(VM_Create("qagame", game_syscall, VMI_NATIVE) == game, "Failed to recreate qagame");
     activeGame = modDir;

@@ -1,5 +1,6 @@
 #include "qcommon/q_shared.h"
 #include "qcommon/qcommon.h"
+#include "static_vm_state.h"
 
 #define DECLARE_VM_MAIN(module) \
     intptr_t QDECL ioq3_##module##_vmMain(int command, int arg0, int arg1, int arg2, \
@@ -20,9 +21,9 @@ static const struct {
     const char *name;
     vmMainProc entryPoint;
 } modules[] = {
-    {"qagame", ioq3_game_vmMain},
-    {"cgame", ioq3_cgame_vmMain},
-    {"ui", ioq3_ui_vmMain}
+    [STATIC_VM_GAME] = {"qagame", ioq3_game_vmMain},
+    [STATIC_VM_CGAME] = {"cgame", ioq3_cgame_vmMain},
+    [STATIC_VM_UI] = {"ui", ioq3_ui_vmMain}
 };
 
 static vm_t vmTable[ARRAY_LEN(modules)];
@@ -41,6 +42,7 @@ static void VM_Info_f(void)
 
 void VM_Init(void)
 {
+    VM_StaticStateInit();
     Cmd_AddCommand("vminfo", VM_Info_f);
 }
 
@@ -66,6 +68,7 @@ vm_t *VM_Create(const char *module, intptr_t (*systemCalls)(intptr_t *), vmInter
         if (Q_stricmp(module, modules[i].name) == 0) {
             vm_t *vm = &vmTable[i];
             if (!vm->entryPoint) {
+                VM_StaticStateReset(i);
                 vm->name = modules[i].name;
                 vm->entryPoint = modules[i].entryPoint;
                 vm->systemCall = systemCalls;
@@ -111,7 +114,12 @@ void VM_Forced_Unload_Done(void)
 vm_t *VM_Restart(vm_t *vm, qboolean unpure)
 {
     (void)unpure;
-    /* The server pairs GAME_SHUTDOWN with GAME_INIT for an in-place restart. */
+    if (!vm || !vm->entryPoint || vm->callLevel) {
+        return NULL;
+    }
+
+    /* The server has delivered GAME_SHUTDOWN and will follow with GAME_INIT. */
+    VM_StaticStateReset((unsigned)(vm - vmTable));
     return vm;
 }
 
