@@ -32,7 +32,7 @@ namespace SWGL {
         case GL_ONE_MINUS_SRC_ALPHA: return {1 - src.a, 1 - src.a, 1 - src.a, 1 - src.a};
         case GL_ONE_MINUS_DST_ALPHA: return {1 - dst.a, 1 - dst.a, 1 - dst.a, 1 - dst.a};
         case GL_SRC_ALPHA_SATURATE: {
-            const float amount = std::min(src.a, 1 - dst.a);
+            const float amount = minFloat(src.a, 1 - dst.a);
             return {1, amount, amount, amount};
         }
         default: return {};
@@ -173,13 +173,13 @@ namespace SWGL {
         case GL_ADD:
             if (hasColor) {
 
-                color.r = std::min(color.r + texel.r, 1.0f);
-                color.g = std::min(color.g + texel.g, 1.0f);
-                color.b = std::min(color.b + texel.b, 1.0f);
+                color.r = minFloat(color.r + texel.r, 1.0f);
+                color.g = minFloat(color.g + texel.g, 1.0f);
+                color.b = minFloat(color.b + texel.b, 1.0f);
             }
             if (format == TextureBaseFormat::Intensity) {
 
-                color.a = std::min(color.a + texel.a, 1.0f);
+                color.a = minFloat(color.a + texel.a, 1.0f);
             }
             else if (hasAlpha) {
 
@@ -353,7 +353,7 @@ namespace SWGL {
                 z = gradients.make(v1.posObj.z(), v2.posObj.z(), v3.posObj.z());
                 if (polygonOffset.isFillEnabled()) {
 
-                    const float slope = std::max(std::abs(z.dx), std::abs(z.dy));
+                    const float slope = maxFloat(std::abs(z.dx), std::abs(z.dy));
                     const float offset = slope * polygonOffset.getFactor() + polygonOffset.getRTimesUnits();
                     for (auto &origin : z.origin) {
 

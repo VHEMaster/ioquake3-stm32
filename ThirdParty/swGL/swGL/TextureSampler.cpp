@@ -85,7 +85,7 @@ namespace SWGL {
             const float dudy = (quad[1].s - quad[3].s) * mip.width;
             const float dvdy = (quad[1].t - quad[3].t) * mip.height;
 
-            const float footprint = std::max(dudx * dudx + dvdx * dvdx, dudy * dudy + dvdy * dvdy);
+            const float footprint = maxFloat(dudx * dudx + dvdx * dvdx, dudy * dudy + dvdy * dvdy);
             // Approximate half the base-two logarithm of the squared footprint.
             int32_t bits;
             std::memcpy(&bits, &footprint, sizeof(bits));
@@ -103,7 +103,7 @@ namespace SWGL {
                     return {&mips[maxLOD][0], nullptr, params.minifySampler, 0.0f};
                 }
 
-                const int level = std::min(static_cast<int>(std::ceil(lod + 0.5f) - 1.0f), maxLOD);
+                const int level = std::min(ceilToInt(lod + 0.5f) - 1, maxLOD);
                 return {&mips[level][0], nullptr, params.minifySampler, 0.0f};
             }
         }

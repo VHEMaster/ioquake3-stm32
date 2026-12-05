@@ -26,9 +26,35 @@ namespace SWGL {
 #endif
     }
 
+    INLINED int ceilToInt(float value) {
+#if defined(SWGL_SYNC_DRAW) && defined(__ARM_FP) && (__ARM_FP & 4)
+        int result;
+        __asm__("vcvtp.s32.f32 %0, %1" : "=t"(result) : "t"(value));
+        return result;
+#else
+        return static_cast<int>(std::ceil(value));
+#endif
+    }
+
+    // Use the FPv5 numeric min/max on STM32 without adding host libm calls.
+    INLINED float minFloat(float x, float y) {
+#if defined(SWGL_SYNC_DRAW) && defined(__ARM_FP) && (__ARM_FP & 4)
+        return std::fmin(x, y);
+#else
+        return y < x ? y : x;
+#endif
+    }
+
+    INLINED float maxFloat(float x, float y) {
+#if defined(SWGL_SYNC_DRAW) && defined(__ARM_FP) && (__ARM_FP & 4)
+        return std::fmax(x, y);
+#else
+        return x < y ? y : x;
+#endif
+    }
+
     INLINED float clampUnit(float value) {
-        const float upper = value < 1.0f ? value : 1.0f;
-        return upper > 0.0f ? upper : 0.0f;
+        return maxFloat(0.0f, minFloat(1.0f, value));
     }
 
     INLINED float interpolate(float weight, float first, float second) {
