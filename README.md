@@ -165,7 +165,7 @@ With a FAT-formatted microSD card inserted at boot, CM7 tries to read up to 64 b
 
 After mounting the card, the same probe selects the first `.bsp` in `/ioquake3/baseq3/maps` and calls the ioquake3 collision loader with the FatFs-backed `FS_ReadFile`. The CM7 probe uses SDRAM for the BSP file, loaded collision data and temporary patch geometry. It unmounts after loading. Inspect `board_smoke_map` for the selected path, file result, byte count, checksum, models, clusters and error text. A stage of `3` (`IOQ3_MAP_READY`) means the collision loader finished. Without a map, the storage probe completes and the heartbeat continues.
 
-The SDRAM smoke check writes two patterns to the start, end and power-of-two word offsets and waits for refresh before each readback. The QSPI check reads the JEDEC manufacturer byte and compares indirect and mapped reads at both ends of the flash. It performs no erase or program operation.
+The SDRAM smoke check writes two patterns to the start, end and power-of-two word offsets and waits for refresh before each readback. The QSPI check reads the JEDEC manufacturer byte and compares indirect and mapped reads at the start and near the end of the flash. The final 32 bytes are outside the mapped check due to STM32H747 erratum ES0445 §2.8.4. It performs no erase or program operation.
 
 ## References and status
 

@@ -78,7 +78,8 @@ static int32_t board_sdram_check(uint32_t pattern)
 
 static int32_t board_qspi_init(void)
 {
-    static const uint32_t offsets[] = {0U, MT25TL01G_FLASH_SIZE - QSPI_CHECK_SIZE};
+    /* ES0445: leave one block at the mapped boundary to avoid the last-byte erratum. */
+    static const uint32_t offsets[] = {0U, MT25TL01G_FLASH_SIZE - 2U * QSPI_CHECK_SIZE};
     uint8_t reference[sizeof(offsets) / sizeof(offsets[0])][QSPI_CHECK_SIZE];
     uint8_t id[sizeof(board_smoke_qspi_id)] = {0};
     BSP_QSPI_Init_t config = {
