@@ -7,10 +7,8 @@
 #include <vector>
 #include <memory>
 #include "Defines.h"
-#include "SIMD.h"
 #include "OpenGL.h"
 #include "ContextTypes.h"
-#include "AlignedAllocator.h"
 
 namespace SWGL {
 
@@ -25,12 +23,11 @@ namespace SWGL {
     // Type aliases
     using TextureObjectPtr = std::shared_ptr<TextureObject>;
     using TextureDataPtr = std::shared_ptr<TextureData>;
-    using TexturePixels = std::vector<unsigned int, AlignedAllocator<unsigned int, 16>>;
-    using SamplerMethod = void(*)(TextureMipMap &, TextureParameter &, TextureCoordinates &, ARGBColor &);
+    using TexturePixels = std::vector<unsigned int>;
+    using SamplerMethod = ARGBColor(*)(const TextureMipMap &, const TextureParameter &, const TextureCoordinates &);
 
-    // Texture sampling methods from TextureSampler.cpp
-    extern void sampleTexelsNearest(TextureMipMap &texMipMap, TextureParameter &texParams, TextureCoordinates &texCoords, ARGBColor &color);
-    extern void sampleTexelsLinear(TextureMipMap &texMipMap, TextureParameter &texParams, TextureCoordinates &texCoords, ARGBColor &color);
+    ARGBColor sampleTexelsNearest(const TextureMipMap &mip, const TextureParameter &params, const TextureCoordinates &coords);
+    ARGBColor sampleTexelsLinear(const TextureMipMap &mip, const TextureParameter &params, const TextureCoordinates &coords);
 
     // This describes the format in which swGL stores a texture internally
     enum class TextureBaseFormat : unsigned int {
@@ -96,6 +93,14 @@ namespace SWGL {
     };
     using TextureMipMaps = std::array<std::vector<TextureMipMap>, SWGL_MAX_TEXTURE_LOD + 1>;
 
+    struct TextureSampling {
+
+        const TextureMipMap *first = nullptr;
+        const TextureMipMap *second = nullptr;
+        SamplerMethod sampler = nullptr;
+        float blend = 0.0f;
+    };
+
     struct TextureData {
 
         TextureBaseFormat format;
@@ -103,28 +108,22 @@ namespace SWGL {
         int maxLOD;
         TextureMipMaps mips;
 
-        virtual ~TextureData() { }
-        virtual void sampleTexels(TextureParameter &texParams, TextureCoordinates &texCoords, ARGBColor &colorOut) = 0;
+        virtual ~TextureData() = default;
+        virtual TextureSampling selectMipMaps(const TextureParameter &, const TextureCoordinates *) const { return {}; }
+        virtual ARGBColor sampleFace(const TextureCoordinates &coords) const;
     };
 
-    struct TextureData1D : public TextureData {
-
-        void sampleTexels(TextureParameter &texParams, TextureCoordinates &texCoords, ARGBColor &colorOut) override;
-    };
+    struct TextureData1D : public TextureData {};
+    struct TextureData3D : public TextureData {};
 
     struct TextureData2D : public TextureData {
 
-        void sampleTexels(TextureParameter &texParams, TextureCoordinates &texCoords, ARGBColor &colorOut) override;
-    };
-
-    struct TextureData3D : public TextureData {
-
-        void sampleTexels(TextureParameter &texParams, TextureCoordinates &texCoords, ARGBColor &colorOut) override;
+        TextureSampling selectMipMaps(const TextureParameter &params, const TextureCoordinates *quad) const override;
     };
 
     struct TextureDataCubeMap : public TextureData {
 
-        void sampleTexels(TextureParameter &texParams, TextureCoordinates &texCoords, ARGBColor &colorOut) override;
+        ARGBColor sampleFace(const TextureCoordinates &coords) const override;
     };
 
     // Stores all the state of a texture
@@ -169,18 +168,18 @@ namespace SWGL {
     // Texture coordinates
     struct TextureCoordinates {
 
-        QFloat s;
-        QFloat t;
-        QFloat r;
+        float s;
+        float t;
+        float r;
     };
 
     // Color
     struct ARGBColor {
 
-        QFloat a;
-        QFloat r;
-        QFloat g;
-        QFloat b;
+        float a;
+        float r;
+        float g;
+        float b;
     };
 
     //

@@ -1,1022 +1,559 @@
-﻿#include <algorithm>
-#include <cmath>
+#include <algorithm>
+#include <cstdint>
 #include "DrawThread.h"
 #include "ContextTypes.h"
-#include "SIMD.h"
-#include "OpenGL.h"
 #include "Triangle.h"
 #include "TextureManager.h"
+#include "RasterMath.h"
 #include "CommandDrawTriangle.h"
 
-#define GRADIENT_VALUE(NAME) \
-    qV ## NAME
-
-#define GRADIENT_DX(NAME) \
-    qDX ## NAME
-
-#define GRADIENT_DY(NAME) \
-    qDY ## NAME
-
-#define DEFINE_GRADIENT(NAME) \
-    QFloat GRADIENT_VALUE(NAME), GRADIENT_DX(NAME), GRADIENT_DY(NAME)
-
-#define SETUP_GRADIENT_EQ(NAME, Q1, Q2, Q3) \
-    setupGradientEquation(GRADIENT_VALUE(NAME), GRADIENT_DX(NAME), GRADIENT_DY(NAME), Q1, Q2, Q3, v1.posObj.x(), v1.posObj.y(), fdx21, fdy21, fdx31, fdy31, rcpArea)
-
-#define GET_GRADIENT_VALUE_AFFINE(NAME) \
-    _mm_add_ps(qV ## NAME, _mm_add_ps(_mm_mul_ps(xxxx, GRADIENT_DX(NAME)), _mm_mul_ps(yyyy, GRADIENT_DY(NAME))))
-
-#define GET_GRADIENT_VALUE_PERSP(NAME) \
-    _mm_mul_ps(w, GET_GRADIENT_VALUE_AFFINE(NAME))
-
-
-
-//
-// TODO: Find the cause of dropped fragments as there are cracks between adjacent triangles.
-//       It is very obvious in Unreal Tournament's map CTF-LavaGiant.
-//
 namespace SWGL {
 
-    static INLINED QInt getIntegerRGBA(ARGBColor &color) {
+    static INLINED uint32_t packColor(const ARGBColor &color) {
 
-        const QFloat cMin = _mm_setzero_ps();
-        const QFloat cMax = _mm_set1_ps(255.0f);
-
-        // Scale floating point color values
-        QFloat a = _mm_mul_ps(color.a, cMax);
-        QFloat r = _mm_mul_ps(color.r, cMax);
-        QFloat g = _mm_mul_ps(color.g, cMax);
-        QFloat b = _mm_mul_ps(color.b, cMax);
-
-        // Clamp the values between [0,255]
-        a = SIMD::clamp(a, cMin, cMax);
-        r = SIMD::clamp(r, cMin, cMax);
-        g = SIMD::clamp(g, cMin, cMax);
-        b = SIMD::clamp(b, cMin, cMax);
-
-        // Build result
-        QInt resA = _mm_slli_epi32(SIMD::roundToIntInRange(a), 24);
-        QInt resR = _mm_slli_epi32(SIMD::roundToIntInRange(r), 16);
-        QInt resG = _mm_slli_epi32(SIMD::roundToIntInRange(g), 8);
-        QInt resB = SIMD::roundToIntInRange(b);
-
-        return _mm_or_si128(
-
-            _mm_or_si128(resA, resR),
-            _mm_or_si128(resG, resB)
-        );
+        const uint32_t alpha = roundToInt(clampUnit(color.a) * 255.0f);
+        const uint32_t red = roundToInt(clampUnit(color.r) * 255.0f);
+        const uint32_t green = roundToInt(clampUnit(color.g) * 255.0f);
+        const uint32_t blue = roundToInt(clampUnit(color.b) * 255.0f);
+        return (alpha << 24) | (red << 16) | (green << 8) | blue;
     }
 
-    static void setupGradientEquation(QFloat &qVAL, QFloat &qDQDX, QFloat &qDQDY, float q1, float q2, float q3, float x1, float y1, float dx21, float dy21, float dx31, float dy31, float rcpArea) {
+    static ARGBColor blendFactor(GLenum factor, const ARGBColor &src, const ARGBColor &dst) {
 
-        float dq21 = q2 - q1;
-        float dq31 = q3 - q1;
-        float dqdx = rcpArea * (dq21 * dy31 - dq31 * dy21);
-        float dqdy = rcpArea * (dq31 * dx21 - dq21 * dx31);
-
-        // Calculate the interpolant value at the origin point
-        float value = q1 - (x1 * dqdx) - (y1 * dqdy);
-
-        qDQDX = _mm_set1_ps(dqdx);
-        qDQDY = _mm_set1_ps(dqdy);
-        qVAL = _mm_set_ps(
-
-            value + dqdy + dqdx,
-            value + dqdy,
-            value + dqdx,
-            value
-        );
+        switch (factor) {
+        case GL_ZERO: return {};
+        case GL_ONE: return {1, 1, 1, 1};
+        case GL_SRC_COLOR: return src;
+        case GL_DST_COLOR: return dst;
+        case GL_ONE_MINUS_SRC_COLOR: return {1 - src.a, 1 - src.r, 1 - src.g, 1 - src.b};
+        case GL_ONE_MINUS_DST_COLOR: return {1 - dst.a, 1 - dst.r, 1 - dst.g, 1 - dst.b};
+        case GL_SRC_ALPHA: return {src.a, src.a, src.a, src.a};
+        case GL_DST_ALPHA: return {dst.a, dst.a, dst.a, dst.a};
+        case GL_ONE_MINUS_SRC_ALPHA: return {1 - src.a, 1 - src.a, 1 - src.a, 1 - src.a};
+        case GL_ONE_MINUS_DST_ALPHA: return {1 - dst.a, 1 - dst.a, 1 - dst.a, 1 - dst.a};
+        case GL_SRC_ALPHA_SATURATE: {
+            const float amount = std::min(src.a, 1 - dst.a);
+            return {1, amount, amount, amount};
+        }
+        default: return {};
+        }
     }
 
-    static void setupEdgeEquation(QInt &eVAL, QInt &eDEDX, QInt &eDEDY, int x, int y, int dx, int dy, int minX, int minY, int width) {
+    static ARGBColor blendColor(const ARGBColor &src, uint32_t pixel, GLenum sourceFactor, GLenum destinationFactor) {
 
-        int dedx = -dy << 4;
-        int dedy = dx << 4;
-        int value = (dy * x) - (dx * y) + (dedx * minX) + (dedy * minY);
+        constexpr float normalize = 1.0f / 255.0f;
+        const ARGBColor dst = {
+            normalize * (pixel >> 24),
+            normalize * ((pixel >> 16) & 0xff),
+            normalize * ((pixel >> 8) & 0xff),
+            normalize * (pixel & 0xff)
+        };
+        const auto sf = blendFactor(sourceFactor, src, dst);
+        const auto df = blendFactor(destinationFactor, src, dst);
+        return {
+            src.a * sf.a + dst.a * df.a,
+            src.r * sf.r + dst.r * df.r,
+            src.g * sf.g + dst.g * df.g,
+            src.b * sf.b + dst.b * df.b
+        };
+    }
 
-        if (dy < 0 || (dy == 0 && dx > 0)) {
+    static const ARGBColor &combineSource(GLenum source, const ARGBColor &texture,
+        const ARGBColor &constant, const ARGBColor &primary, const ARGBColor &previous) {
 
-            value++;
+        switch (source) {
+        case GL_TEXTURE: return texture;
+        case GL_CONSTANT: return constant;
+        case GL_PRIMARY_COLOR: return primary;
+        default: return previous;
+        }
+    }
+
+    static INLINED float combineChannel(GLenum mode, float first, float second, float third) {
+
+        switch (mode) {
+        case GL_REPLACE: return first;
+        case GL_MODULATE: return first * second;
+        case GL_ADD: return first + second;
+        case GL_ADD_SIGNED: return (first + second) - 0.5f;
+        case GL_SUBTRACT: return first - second;
+        case GL_INTERPOLATE: return interpolate(third, second, first);
+        default: return 0.0f;
+        }
+    }
+
+    static void combineTexture(ARGBColor &color, const ARGBColor &texel,
+        const ARGBColor &primary, const TextureEnvironment &env) {
+
+        const ARGBColor constant = {env.colorConstA, env.colorConstR, env.colorConstG, env.colorConstB};
+        ARGBColor args[3] = {};
+        float alpha = 0.0f;
+        if (env.combineModeRGB != GL_DOT3_RGBA) {
+
+            float factors[3] = {};
+            for (int i = 0; i < env.numArgsAlpha; ++i) {
+
+                const float value = combineSource(env.sourceAlpha[i], texel, constant, primary, color).a;
+                factors[i] = env.operandAlpha[i] == GL_ONE_MINUS_SRC_ALPHA ? 1.0f - value : value;
+            }
+            alpha = combineChannel(env.combineModeAlpha, factors[0], factors[1], factors[2]);
         }
 
-        eDEDX = _mm_set1_epi32(dedx << 1);
-        eDEDY = _mm_set1_epi32((dedy << 1) - (dedx * width));
-        eVAL = _mm_set_epi32(
+        for (int i = 0; i < env.numArgsRGB; ++i) {
 
-            value + dedy + dedx,
-            value + dedy,
-            value + dedx,
-            value
-        );
+            const auto &source = combineSource(env.sourceRGB[i], texel, constant, primary, color);
+            switch (env.operandRGB[i]) {
+            case GL_ONE_MINUS_SRC_COLOR:
+                args[i] = {source.a, 1.0f - source.r, 1.0f - source.g, 1.0f - source.b};
+                break;
+            case GL_SRC_ALPHA:
+                args[i] = {source.a, source.a, source.a, source.a};
+                break;
+            case GL_ONE_MINUS_SRC_ALPHA: {
+                const float value = 1.0f - source.a;
+                args[i] = {source.a, value, value, value};
+                break;
+            }
+            default:
+                args[i] = source;
+                break;
+            }
+        }
+
+        const auto mode = env.combineModeRGB;
+        if (mode == GL_DOT3_RGB || mode == GL_DOT3_RGBA) {
+
+            const float r = (args[0].r - 0.5f) * (args[1].r - 0.5f);
+            const float g = (args[0].g - 0.5f) * (args[1].g - 0.5f);
+            const float b = (args[0].b - 0.5f) * (args[1].b - 0.5f);
+            const float dot = 4.0f * ((r + g) + b);
+            if (mode == GL_DOT3_RGBA) {
+
+                alpha = dot;
+            }
+            color = {alpha * env.colorScaleA, dot * env.colorScaleRGB, dot * env.colorScaleRGB, dot * env.colorScaleRGB};
+        }
+        else {
+
+            color = {
+                alpha * env.colorScaleA,
+                combineChannel(mode, args[0].r, args[1].r, args[2].r) * env.colorScaleRGB,
+                combineChannel(mode, args[0].g, args[1].g, args[2].g) * env.colorScaleRGB,
+                combineChannel(mode, args[0].b, args[1].b, args[2].b) * env.colorScaleRGB
+            };
+        }
     }
 
+    static void applyTexture(ARGBColor &color, const ARGBColor &texel, const ARGBColor &primary,
+        const TextureEnvironment &env, TextureBaseFormat format) {
 
+        const bool hasColor = format != TextureBaseFormat::Alpha;
+        const bool hasAlpha = format != TextureBaseFormat::RGB && format != TextureBaseFormat::Luminance;
+        switch (env.mode) {
+        case GL_REPLACE:
+            if (hasColor) { color.r = texel.r; color.g = texel.g; color.b = texel.b; }
+            if (hasAlpha) { color.a = texel.a; }
+            break;
+        case GL_MODULATE:
+            if (hasColor) { color.r *= texel.r; color.g *= texel.g; color.b *= texel.b; }
+            if (hasAlpha) { color.a *= texel.a; }
+            break;
+        case GL_DECAL:
+            if (format == TextureBaseFormat::RGB) {
 
-    //
-    // Draw triangle command
-    //
+                color.r = texel.r; color.g = texel.g; color.b = texel.b;
+            }
+            else if (format == TextureBaseFormat::RGBA) {
+
+                color.r = interpolate(texel.a, color.r, texel.r);
+                color.g = interpolate(texel.a, color.g, texel.g);
+                color.b = interpolate(texel.a, color.b, texel.b);
+            }
+            break;
+        case GL_ADD:
+            if (hasColor) {
+
+                color.r = std::min(color.r + texel.r, 1.0f);
+                color.g = std::min(color.g + texel.g, 1.0f);
+                color.b = std::min(color.b + texel.b, 1.0f);
+            }
+            if (format == TextureBaseFormat::Intensity) {
+
+                color.a = std::min(color.a + texel.a, 1.0f);
+            }
+            else if (hasAlpha) {
+
+                color.a *= texel.a;
+            }
+            break;
+        case GL_BLEND:
+            if (hasColor) {
+
+                color.r = interpolate(texel.r, color.r, env.colorConstR);
+                color.g = interpolate(texel.g, color.g, env.colorConstG);
+                color.b = interpolate(texel.b, color.b, env.colorConstB);
+            }
+            if (format == TextureBaseFormat::Intensity) {
+
+                color.a = interpolate(texel.a, color.a, env.colorConstA);
+            }
+            else if (hasAlpha) {
+
+                color.a *= texel.a;
+            }
+            break;
+        case GL_COMBINE:
+            combineTexture(color, texel, primary, env);
+            break;
+        }
+    }
+
+    template<typename T>
+    static INLINED bool passesTest(GLenum function, T value, T reference) {
+
+        switch (function) {
+        case GL_NEVER: return false;
+        case GL_LESS: return value < reference;
+        case GL_EQUAL: return value == reference;
+        case GL_LEQUAL: return value <= reference;
+        case GL_GREATER: return value > reference;
+        case GL_NOTEQUAL: return value != reference;
+        case GL_GEQUAL: return value >= reference;
+        default: return true;
+        }
+    }
+
+    struct Gradient {
+
+        float origin[4];
+        float dx, dy;
+
+        INLINED float at(float x, float y, unsigned pixel) const {
+
+            return origin[pixel] + (x * dx + y * dy);
+        }
+    };
+
+    struct GradientSetup {
+
+        float x, y;
+        float dx21, dy21, dx31, dy31;
+        float reciprocalArea;
+
+        INLINED Gradient make(float first, float second, float third) const {
+
+            const float d21 = second - first, d31 = third - first;
+            const float dx = reciprocalArea * (d21 * dy31 - d31 * dy21);
+            const float dy = reciprocalArea * (dx21 * d31 - dx31 * d21);
+            const float origin = first - (x * dx) - (y * dy);
+            return {{origin, origin + dx, origin + dy, (origin + dy) + dx}, dx, dy};
+        }
+    };
+
+    struct Edge {
+
+        uint32_t start, dx, dy;
+
+        // The top-left fill rule is applied when the starting edge equation is built.
+        INLINED unsigned coverage(uint32_t origin) const {
+
+            return (static_cast<int32_t>(origin) > 0 ? 1u : 0u) |
+                   (static_cast<int32_t>(origin + dx) > 0 ? 2u : 0u) |
+                   (static_cast<int32_t>(origin + dy) > 0 ? 4u : 0u) |
+                   (static_cast<int32_t>(origin + dx + dy) > 0 ? 8u : 0u);
+        }
+    };
+
+    static INLINED Edge makeEdge(int x1, int y1, int x2, int y2, int minX, int minY) {
+
+        const int dx = x1 - x2, dy = y1 - y2;
+        const uint32_t stepX = (0u - static_cast<uint32_t>(dy)) * 16u;
+        const uint32_t stepY = static_cast<uint32_t>(dx) * 16u;
+        uint32_t origin = static_cast<uint32_t>(dy) * x1 - static_cast<uint32_t>(dx) * y1 +
+                          stepX * minX + stepY * minY;
+        if (dy < 0 || (dy == 0 && dx > 0)) {
+
+            ++origin;
+        }
+        return {origin, stepX, stepY};
+    }
+
+    struct TextureGradients {
+
+        const TriangleDrawCallState::TextureState *state;
+        Gradient s, t, r, q;
+        bool usesPositionReciprocal;
+    };
+
     bool CommandDrawTriangle::execute(DrawThread *thread) {
 
         auto &drawBuffer = thread->getDrawBuffer();
-
         auto &scissor = m_state->scissor;
         auto &polygonOffset = m_state->polygonOffset;
-        auto &depthTesting = m_state->depthTesting;
-        auto &alphaTesting = m_state->alphaTesting;
-        auto &blending = m_state->blending;
-        auto &colorMask = m_state->colorMask;
-        auto &writeDepthAfterAlphaTest = m_state->deferedDepthWrite;
-        auto writeDepthAfterDepthTest = depthTesting.isWriteEnabled() && !writeDepthAfterAlphaTest;
-        auto &textureState = m_state->textures;
-#ifdef SWGL_STM32_TOP_DOWN
-        const bool storeUnblendedColor = !blending.isEnabled() && colorMask.getMask() == -1;
-#endif
+        const bool depthTest = m_state->depthTesting.isTestEnabled();
+        const auto depthFunction = m_state->depthTesting.getTestFunction();
+        const bool alphaTest = m_state->alphaTesting.isEnabled();
+        const auto alphaFunction = m_state->alphaTesting.getTestFunction();
+        const float alphaReference = m_state->alphaTesting.getReferenceValue();
+        const bool writeLateDepth = m_state->deferedDepthWrite;
+        const bool writeEarlyDepth = m_state->depthTesting.isWriteEnabled() && !writeLateDepth;
+        const bool blend = m_state->blending.isEnabled();
+        const auto sourceFactor = m_state->blending.getSourceFactor();
+        const auto destinationFactor = m_state->blending.getDestinationFactor();
+        const uint32_t colorMask = m_state->colorMask.getMask();
+        const bool loadColor = blend || colorMask != UINT32_MAX;
 
 #ifdef SWGL_SYNC_DRAW
-        for (auto &t : m_triangles) {
+        for (const auto &t : m_triangles) {
 #else
-        for (auto triangleIdx : m_indices) {
+        for (const auto index : m_indices) {
 
-            auto &t = m_state->triangles[triangleIdx];
+            const auto &t = m_state->triangles[index];
 #endif
-            auto &v1 = t.v[0];
-            auto &v2 = t.v[1];
-            auto &v3 = t.v[2];
+            const auto &v1 = t.v[0];
+            const auto &v2 = t.v[1];
+            const auto &v3 = t.v[2];
+            const float dx21 = v2.posObj.x() - v1.posObj.x(), dy21 = v2.posObj.y() - v1.posObj.y();
+            const float dx31 = v3.posObj.x() - v1.posObj.x(), dy31 = v3.posObj.y() - v1.posObj.y();
+            const float area = dx21 * dy31 - dy21 * dx31;
+            if (area == 0.0f) {
 
-            //
-            // Calculate the triangles reciprocal area
-            //
-            float rcpArea = 1.0f / ((v2.posObj.x() - v1.posObj.x()) * (v3.posObj.y() - v1.posObj.y()) -
-                                    (v2.posObj.y() - v1.posObj.y()) * (v3.posObj.x() - v1.posObj.x()));
-
-            //
-            // Calculate fixed point coordinates
-            //
-            int x1, y1, x2, y2, x3, y3;
-
-            x1 = static_cast<int>(v1.posObj.x() * 16.0f);
-            y1 = static_cast<int>(v1.posObj.y() * 16.0f);
-            if (rcpArea < 0.0f) {
-
-                x2 = static_cast<int>(v2.posObj.x() * 16.0f);
-                y2 = static_cast<int>(v2.posObj.y() * 16.0f);
-                x3 = static_cast<int>(v3.posObj.x() * 16.0f);
-                y3 = static_cast<int>(v3.posObj.y() * 16.0f);
-            }
-            else {
-
-                x2 = static_cast<int>(v3.posObj.x() * 16.0f);
-                y2 = static_cast<int>(v3.posObj.y() * 16.0f);
-                x3 = static_cast<int>(v2.posObj.x() * 16.0f);
-                y3 = static_cast<int>(v2.posObj.y() * 16.0f);
+                continue;
             }
 
-            //
-            // Determine triangle bounding box with respect to our rendertarget
-            //
-            int minY = std::max((std::min({ y1, y2, y3 }) + 0x0f) >> 4, drawBuffer.getMinY());
-            int maxY = std::min((std::max({ y1, y2, y3 }) + 0x0f) >> 4, drawBuffer.getMaxY());
-            int minX = std::max((std::min({ x1, x2, x3 }) + 0x0f) >> 4, drawBuffer.getMinX());
-            int maxX = std::min((std::max({ x1, x2, x3 }) + 0x0f) >> 4, drawBuffer.getMaxX());
-
+            const auto &edgeV2 = area < 0.0f ? v2 : v3;
+            const auto &edgeV3 = area < 0.0f ? v3 : v2;
+            const int x1 = static_cast<int>(v1.posObj.x() * 16.0f), y1 = static_cast<int>(v1.posObj.y() * 16.0f);
+            const int x2 = static_cast<int>(edgeV2.posObj.x() * 16.0f), y2 = static_cast<int>(edgeV2.posObj.y() * 16.0f);
+            const int x3 = static_cast<int>(edgeV3.posObj.x() * 16.0f), y3 = static_cast<int>(edgeV3.posObj.y() * 16.0f);
+            int minX = std::max((std::min({x1, x2, x3}) + 15) >> 4, drawBuffer.getMinX());
+            int maxX = std::min((std::max({x1, x2, x3}) + 15) >> 4, drawBuffer.getMaxX());
+            int minY = std::max((std::min({y1, y2, y3}) + 15) >> 4, drawBuffer.getMinY());
+            int maxY = std::min((std::max({y1, y2, y3}) + 15) >> 4, drawBuffer.getMaxY());
             if (scissor.isEnabled()) {
 
-                // TODO: I don't think that scissoring works correctly if the coordinates
-                //       are uneven. An example would be minXY=(1, 1) and maxXY=(7, 7)
                 scissor.cut(minX, minY, maxX, maxY);
             }
-
-#ifdef SWGL_SYNC_DRAW
             if (minX >= maxX || minY >= maxY) {
 
                 continue;
             }
-#endif
 
-            // Make sure that we rasterize at the beginning of a quad (which is 2x2 pixel).
-            // Then determine the width of the bounding box in full quads.
+            // Align the start to the 2x2 layout of the depth buffer and the mip footprint.
             minX &= ~1;
             minY &= ~1;
+            const auto e0 = makeEdge(x1, y1, x2, y2, minX, minY);
+            const auto e1 = makeEdge(x2, y2, x3, y3, minX, minY);
+            const auto e2 = makeEdge(x3, y3, x1, y1, minX, minY);
 
-            int width = (1 + (maxX - minX)) & ~1;
+            const GradientSetup gradients = {v1.posObj.x(), v1.posObj.y(), dx21, dy21, dx31, dy31, 1.0f / area};
+            Gradient z;
+            if (depthTest) {
 
-            //
-            // Determine the write position into the color and depth buffer
-            //
-            int startX = minX - drawBuffer.getMinX();
-            int startY = minY - drawBuffer.getMinY();
+                z = gradients.make(v1.posObj.z(), v2.posObj.z(), v3.posObj.z());
+                if (polygonOffset.isFillEnabled()) {
 
-            ptrdiff_t bufferOffset = (startX << 1) + (startY * drawBuffer.getWidth());
-            ptrdiff_t bufferStride = (drawBuffer.getWidth() - width) << 1;
+                    const float slope = std::max(std::abs(z.dx), std::abs(z.dy));
+                    const float offset = slope * polygonOffset.getFactor() + polygonOffset.getRTimesUnits();
+                    for (auto &origin : z.origin) {
 
-#ifndef SWGL_STM32_TOP_DOWN
-            auto colorBuffer = drawBuffer.getColor() + bufferOffset;
-#endif
-            auto depthBuffer = drawBuffer.getDepth() + bufferOffset;
+                        origin += offset;
+                    }
+                }
+            }
+            const auto reciprocalW = gradients.make(v1.posObj.w(), v2.posObj.w(), v3.posObj.w());
+            const auto red = gradients.make(v1.colorPrimary.r(), v2.colorPrimary.r(), v3.colorPrimary.r());
+            const auto green = gradients.make(v1.colorPrimary.g(), v2.colorPrimary.g(), v3.colorPrimary.g());
+            const auto blue = gradients.make(v1.colorPrimary.b(), v2.colorPrimary.b(), v3.colorPrimary.b());
+            const auto alpha = gradients.make(v1.colorPrimary.a(), v2.colorPrimary.a(), v3.colorPrimary.a());
 
-            //
-            // Determine the triangle edge equations
-            //
-            int dx12 = x1 - x2, dx23 = x2 - x3, dx31 = x3 - x1;
-            int dy12 = y1 - y2, dy23 = y2 - y3, dy31 = y3 - y1;
+            TextureGradients textures[SWGL_MAX_TEXTURE_UNITS];
+            unsigned textureCount = 0;
+            bool needsNeighborW = false;
+            for (unsigned unit = 0; unit < SWGL_MAX_TEXTURE_UNITS; ++unit) {
 
-            QInt edgeValue[3], edgeDX[3], edgeDY[3];
-            setupEdgeEquation(edgeValue[0], edgeDX[0], edgeDY[0], x1, y1, dx12, dy12, minX, minY, width);
-            setupEdgeEquation(edgeValue[1], edgeDX[1], edgeDY[1], x2, y2, dx23, dy23, minX, minY, width);
-            setupEdgeEquation(edgeValue[2], edgeDX[2], edgeDY[2], x3, y3, dx31, dy31, minX, minY, width);
-
-            //
-            // Determine the gradient equations
-            //
-            float fdx21 = v2.posObj.x() - v1.posObj.x(), fdy21 = v2.posObj.y() - v1.posObj.y();
-            float fdx31 = v3.posObj.x() - v1.posObj.x(), fdy31 = v3.posObj.y() - v1.posObj.y();
-
-            DEFINE_GRADIENT(z);
-            SETUP_GRADIENT_EQ(z, v1.posObj.z(), v2.posObj.z(), v3.posObj.z());
-
-            DEFINE_GRADIENT(rcpW);
-            SETUP_GRADIENT_EQ(rcpW, v1.posObj.w(), v2.posObj.w(), v3.posObj.w());
-
-            DEFINE_GRADIENT(primaryA);
-            SETUP_GRADIENT_EQ(primaryA, v1.colorPrimary.a(), v2.colorPrimary.a(), v3.colorPrimary.a());
-            DEFINE_GRADIENT(primaryR);
-            SETUP_GRADIENT_EQ(primaryR, v1.colorPrimary.r(), v2.colorPrimary.r(), v3.colorPrimary.r());
-            DEFINE_GRADIENT(primaryG);
-            SETUP_GRADIENT_EQ(primaryG, v1.colorPrimary.g(), v2.colorPrimary.g(), v3.colorPrimary.g());
-            DEFINE_GRADIENT(primaryB);
-            SETUP_GRADIENT_EQ(primaryB, v1.colorPrimary.b(), v2.colorPrimary.b(), v3.colorPrimary.b());
-
-            DEFINE_GRADIENT(texS[SWGL_MAX_TEXTURE_UNITS]);
-            DEFINE_GRADIENT(texT[SWGL_MAX_TEXTURE_UNITS]);
-            DEFINE_GRADIENT(texR[SWGL_MAX_TEXTURE_UNITS]);
-            DEFINE_GRADIENT(texQ[SWGL_MAX_TEXTURE_UNITS]);
-#ifdef SWGL_SYNC_DRAW
-            bool usePositionReciprocal[SWGL_MAX_TEXTURE_UNITS];
-#endif
-            for (auto i = 0U; i < SWGL_MAX_TEXTURE_UNITS; i++) {
-
-#ifdef SWGL_SYNC_DRAW
-                if (!textureState[i].texData) {
+                const auto &texture = m_state->textures[unit];
+                if (!texture.texData) {
 
                     continue;
                 }
+                auto &tg = textures[textureCount++];
+                tg.state = &texture;
+                const auto &c1 = v1.texCoord[unit], &c2 = v2.texCoord[unit], &c3 = v3.texCoord[unit];
+                tg.s = gradients.make(c1.x(), c2.x(), c3.x());
+                tg.t = gradients.make(c1.y(), c2.y(), c3.y());
+                if (!texture.is2D) {
 
-                usePositionReciprocal[i] = v1.texCoord[i].w() == v1.posObj.w() &&
-                                           v2.texCoord[i].w() == v2.posObj.w() &&
-                                           v3.texCoord[i].w() == v3.posObj.w();
-#endif
-                SETUP_GRADIENT_EQ(texS[i], v1.texCoord[i].x(), v2.texCoord[i].x(), v3.texCoord[i].x());
-                SETUP_GRADIENT_EQ(texT[i], v1.texCoord[i].y(), v2.texCoord[i].y(), v3.texCoord[i].y());
-#ifdef SWGL_SYNC_DRAW
-                if (!textureState[i].is2D) {
-
-                    SETUP_GRADIENT_EQ(texR[i], v1.texCoord[i].z(), v2.texCoord[i].z(), v3.texCoord[i].z());
+                    tg.r = gradients.make(c1.z(), c2.z(), c3.z());
                 }
-                if (!usePositionReciprocal[i]) {
+                tg.usesPositionReciprocal = c1.w() == v1.posObj.w() &&
+                    c2.w() == v2.posObj.w() && c3.w() == v3.posObj.w();
+                if (!tg.usesPositionReciprocal) {
 
-                    SETUP_GRADIENT_EQ(texQ[i], v1.texCoord[i].w(), v2.texCoord[i].w(), v3.texCoord[i].w());
+                    tg.q = gradients.make(c1.w(), c2.w(), c3.w());
                 }
+                else if (texture.is2D && texture.texParams.isUsingMipMapping) {
+
+                    needsNeighborW = true;
+                }
+            }
+
+            const int width = drawBuffer.getWidth();
+            const int column = minX - drawBuffer.getMinX();
+            uint32_t rowE0 = e0.start, rowE1 = e1.start, rowE2 = e2.start;
+            for (int y = minY; y < maxY; y += 2, rowE0 += 2 * e0.dy, rowE1 += 2 * e1.dy, rowE2 += 2 * e2.dy) {
+
+                uint32_t edge0 = rowE0, edge1 = rowE1, edge2 = rowE2;
+                const auto offset = (y - drawBuffer.getMinY()) * width + 2 * column;
+                auto *depth = drawBuffer.getDepth() + offset;
+#ifdef SWGL_STM32_TOP_DOWN
+                auto *bottomColor = drawBuffer.getColorRow(y) + column;
+                auto *topColor = bottomColor - width;
 #else
-                SETUP_GRADIENT_EQ(texR[i], v1.texCoord[i].z(), v2.texCoord[i].z(), v3.texCoord[i].z());
-                SETUP_GRADIENT_EQ(texQ[i], v1.texCoord[i].w(), v2.texCoord[i].w(), v3.texCoord[i].w());
+                auto *colorBuffer = drawBuffer.getColor() + offset;
 #endif
-            }
+                const float sampleY = static_cast<float>(y);
+                for (int x = minX; x < maxX; x += 2, depth += 4) {
 
-            //
-            // Calculate polygon offset (see page 77, glspec13.pdf)
-            //
-            if (polygonOffset.isFillEnabled()) {
+                    unsigned visible = e0.coverage(edge0) & e1.coverage(edge1) & e2.coverage(edge2);
+                    edge0 += 2 * e0.dx;
+                    edge1 += 2 * e1.dx;
+                    edge2 += 2 * e2.dx;
+                    if (!visible) {
 
-                QFloat m = _mm_max_ps(
+                        continue;
+                    }
 
-                    SIMD::absolute(GRADIENT_DX(z)),
-                    SIMD::absolute(GRADIENT_DY(z))
-                );
+                    const float sampleX = static_cast<float>(x);
+                    uint32_t depths[4];
+                    if (depthTest) {
 
-                QFloat zOffset = SIMD::multiplyAdd(
+                        for (unsigned pixel = 0; pixel < 4; ++pixel) {
 
-                    m,
-                    _mm_set1_ps(polygonOffset.getFactor()),
-                    _mm_set1_ps(polygonOffset.getRTimesUnits())
-                );
-
-                GRADIENT_VALUE(z) = _mm_add_ps(GRADIENT_VALUE(z), zOffset);
-            }
-
-
-            //
-            // Rasterize and shade the triangle
-            //
-            ARGBColor srcColor;
-            ARGBColor texColor;
-            ARGBColor primaryColor;
-            TextureCoordinates texCoords;
-
-            for (int y = minY; y < maxY; y += 2) {
-
-                QFloat yyyy = _mm_set1_ps(static_cast<float>(y));
-
-                for (int x = minX; x < maxX; x += 2) {
-
-                    //
-                    // Coverage test for a 2x2 pixel quad
-                    //
-                    QInt e0 = _mm_cmpgt_epi32(edgeValue[0], _mm_setzero_si128());
-                    QInt e1 = _mm_cmpgt_epi32(edgeValue[1], _mm_setzero_si128());
-                    QInt e2 = _mm_cmpgt_epi32(edgeValue[2], _mm_setzero_si128());
-                    QInt fragmentMask = _mm_and_si128(_mm_and_si128(e0, e1), e2);
-
-                    if (_mm_testz_si128(fragmentMask, fragmentMask) == 0) {
-
-                        QFloat xxxx = _mm_set1_ps(static_cast<float>(x));
-
-
-                        //
-                        // (Early) Depth test
-                        //
-                        QInt depthBufferZ, currentZ;
-
-                        if (depthTesting.isTestEnabled()) {
-
-                            depthBufferZ = _mm_load_si128(reinterpret_cast<QInt *>(depthBuffer));
-                            currentZ = SIMD::roundToIntInRange(
-                                _mm_mul_ps(
-                                    _mm_set1_ps(16777215.0f),
-                                    SIMD::clamp01(GET_GRADIENT_VALUE_AFFINE(z))
-                                )
-                            );
-
-                            switch (depthTesting.getTestFunction()) {
-
-                            case GL_NEVER: goto nextQuad;
-                            case GL_LESS: fragmentMask = _mm_and_si128(_mm_cmplt_epi32(currentZ, depthBufferZ), fragmentMask); break;
-                            case GL_EQUAL: fragmentMask = _mm_and_si128(_mm_cmpeq_epi32(currentZ, depthBufferZ), fragmentMask); break;
-                            case GL_LEQUAL: fragmentMask = _mm_andnot_si128(_mm_cmpgt_epi32(currentZ, depthBufferZ), fragmentMask); break;
-                            case GL_GREATER: fragmentMask = _mm_and_si128(_mm_cmpgt_epi32(currentZ, depthBufferZ), fragmentMask); break;
-                            case GL_NOTEQUAL: fragmentMask = _mm_andnot_si128(_mm_cmpeq_epi32(currentZ, depthBufferZ), fragmentMask); break;
-                            case GL_GEQUAL: fragmentMask = _mm_andnot_si128(_mm_cmplt_epi32(currentZ, depthBufferZ), fragmentMask); break;
-                            }
-
-                            // Check if any fragment survived the depth test
-                            if (_mm_testz_si128(fragmentMask, fragmentMask) != 0) {
-
-                                goto nextQuad;
-                            }
-
-                            // Write the new depth values to the depth buffer
-                            if (writeDepthAfterDepthTest) {
-
-                                _mm_store_si128(
-
-                                    reinterpret_cast<QInt *>(depthBuffer),
-                                    SIMD::blend(depthBufferZ, currentZ, fragmentMask)
-                                );
-                            }
-                        }
-
-
-                        //
-                        // Calculate perspective w
-                        //
-                        QFloat w = _mm_div_ps(_mm_set1_ps(1.0f), GET_GRADIENT_VALUE_AFFINE(rcpW));
-
-
-                        //
-                        // Set the fragments initial color
-                        //
-                        primaryColor.a = GET_GRADIENT_VALUE_PERSP(primaryA);
-                        primaryColor.r = GET_GRADIENT_VALUE_PERSP(primaryR);
-                        primaryColor.g = GET_GRADIENT_VALUE_PERSP(primaryG);
-                        primaryColor.b = GET_GRADIENT_VALUE_PERSP(primaryB);
-
-
-                        //
-                        // Texture sampling and blending for each active texture unit
-                        //
-                        srcColor = primaryColor;
-
-                        for (auto texUnit = 0U; texUnit < SWGL_MAX_TEXTURE_UNITS; texUnit++) {
-
-                            auto &texState = textureState[texUnit];
-                            if (texState.texData == nullptr) {
+                            const unsigned bit = 1u << pixel;
+                            if (!(visible & bit)) {
 
                                 continue;
                             }
+                            const unsigned int candidate = roundToInt(clampUnit(z.at(sampleX, sampleY, pixel)) * 16777215.0f);
+                            if (!passesTest(depthFunction, candidate, depth[pixel])) {
 
-                            // Get texture sample
-#ifdef SWGL_SYNC_DRAW
-                            QFloat rcpQ = usePositionReciprocal[texUnit] ? w :
-                                _mm_div_ps(_mm_set1_ps(1.0f), GET_GRADIENT_VALUE_AFFINE(texQ[texUnit]));
-#else
-                            QFloat rcpQ = _mm_div_ps(_mm_set1_ps(1.0f), GET_GRADIENT_VALUE_AFFINE(texQ[texUnit]));
-#endif
-                            texCoords.s = _mm_mul_ps(rcpQ, GET_GRADIENT_VALUE_AFFINE(texS[texUnit]));
-                            texCoords.t = _mm_mul_ps(rcpQ, GET_GRADIENT_VALUE_AFFINE(texT[texUnit]));
-#ifdef SWGL_SYNC_DRAW
-                            if (!texState.is2D) {
-
-                                texCoords.r = _mm_mul_ps(rcpQ, GET_GRADIENT_VALUE_AFFINE(texR[texUnit]));
+                                visible &= ~bit;
                             }
-#else
-                            texCoords.r = _mm_mul_ps(rcpQ, GET_GRADIENT_VALUE_AFFINE(texR[texUnit]));
-#endif
-                            texState.texData->sampleTexels(texState.texParams, texCoords, texColor);
+                            else if (writeEarlyDepth) {
 
-                            // Execute the texturing function
-                            if (texState.texEnv.mode != GL_COMBINE) {
+                                depth[pixel] = candidate;
+                            }
+                            else if (writeLateDepth) {
 
-                                switch (texState.texEnv.mode) {
+                                depths[pixel] = candidate;
+                            }
+                        }
+                        if (!visible) {
 
-                                case GL_REPLACE:
-                                    switch (texState.texData->format) {
+                            continue;
+                        }
+                    }
 
-                                    case TextureBaseFormat::Alpha:
-                                        srcColor.a = texColor.a;
-                                        break;
+                    // Three positions of the quad determine the texture footprint. Sample colors only for surviving pixels.
+                    constexpr unsigned footprint = 0b1110;
+                    const unsigned positions = visible | (needsNeighborW ? footprint : 0u);
+                    float w[4];
+                    for (unsigned pixel = 0; pixel < 4; ++pixel) {
 
-                                    case TextureBaseFormat::RGB:
-                                    case TextureBaseFormat::Luminance:
-                                        srcColor.r = texColor.r;
-                                        srcColor.g = texColor.g;
-                                        srcColor.b = texColor.b;
-                                        break;
+                        if (positions & (1u << pixel)) {
 
-                                    case TextureBaseFormat::LuminanceAlpha:
-                                    case TextureBaseFormat::Intensity:
-                                    case TextureBaseFormat::RGBA:
-                                        srcColor.a = texColor.a;
-                                        srcColor.r = texColor.r;
-                                        srcColor.g = texColor.g;
-                                        srcColor.b = texColor.b;
-                                        break;
-                                    }
-                                    break;
+                            w[pixel] = 1.0f / reciprocalW.at(sampleX, sampleY, pixel);
+                        }
+                    }
 
-                                case GL_MODULATE:
-                                    switch (texState.texData->format) {
+                    TextureCoordinates coordinates[SWGL_MAX_TEXTURE_UNITS][4];
+                    TextureSampling samples[SWGL_MAX_TEXTURE_UNITS];
+                    for (unsigned unit = 0; unit < textureCount; ++unit) {
 
-                                    case TextureBaseFormat::Alpha:
-                                        srcColor.a = _mm_mul_ps(srcColor.a, texColor.a);
-                                        break;
+                        const auto &tg = textures[unit];
+                        const auto &texture = *tg.state;
+                        const bool needsFootprint = texture.is2D && texture.texParams.isUsingMipMapping;
+                        const unsigned samplePositions = visible | (needsFootprint ? footprint : 0u);
+                        auto &quad = coordinates[unit];
+                        for (unsigned pixel = 0; pixel < 4; ++pixel) {
 
-                                    case TextureBaseFormat::LuminanceAlpha:
-                                    case TextureBaseFormat::Intensity:
-                                    case TextureBaseFormat::RGBA:
-                                        srcColor.a = _mm_mul_ps(srcColor.a, texColor.a);
-                                    case TextureBaseFormat::Luminance:
-                                    case TextureBaseFormat::RGB:
-                                        srcColor.r = _mm_mul_ps(srcColor.r, texColor.r);
-                                        srcColor.g = _mm_mul_ps(srcColor.g, texColor.g);
-                                        srcColor.b = _mm_mul_ps(srcColor.b, texColor.b);
-                                        break;
-                                    }
-                                    break;
+                            if (samplePositions & (1u << pixel)) {
 
-                                case GL_DECAL:
-                                    switch (texState.texData->format) {
+                                const float reciprocal = tg.usesPositionReciprocal ? w[pixel] :
+                                    1.0f / tg.q.at(sampleX, sampleY, pixel);
+                                quad[pixel] = {
+                                    tg.s.at(sampleX, sampleY, pixel) * reciprocal,
+                                    tg.t.at(sampleX, sampleY, pixel) * reciprocal,
+                                    texture.is2D ? 0.0f : tg.r.at(sampleX, sampleY, pixel) * reciprocal
+                                };
+                            }
+                        }
+                        samples[unit] = texture.texData->selectMipMaps(texture.texParams, quad);
+                    }
 
-                                    case TextureBaseFormat::Alpha:
-                                    case TextureBaseFormat::Intensity:
-                                    case TextureBaseFormat::Luminance:
-                                    case TextureBaseFormat::LuminanceAlpha:
-                                        // Undefined
-                                        break;
+                    for (unsigned pixel = 0; pixel < 4; ++pixel) {
 
-                                    case TextureBaseFormat::RGB:
-                                        srcColor.r = texColor.r;
-                                        srcColor.g = texColor.g;
-                                        srcColor.b = texColor.b;
-                                        break;
+                        if (!(visible & (1u << pixel))) {
 
-                                    case TextureBaseFormat::RGBA:
-                                        srcColor.r = SIMD::lerp(texColor.a, srcColor.r, texColor.r);
-                                        srcColor.g = SIMD::lerp(texColor.a, srcColor.g, texColor.g);
-                                        srcColor.b = SIMD::lerp(texColor.a, srcColor.b, texColor.b);
-                                        break;
-                                    }
-                                    break;
+                            continue;
+                        }
+                        const ARGBColor primary = {
+                            alpha.at(sampleX, sampleY, pixel) * w[pixel],
+                            red.at(sampleX, sampleY, pixel) * w[pixel],
+                            green.at(sampleX, sampleY, pixel) * w[pixel],
+                            blue.at(sampleX, sampleY, pixel) * w[pixel]
+                        };
+                        auto color = primary;
+                        for (unsigned unit = 0; unit < textureCount; ++unit) {
 
-                                case GL_ADD:
-                                    switch (texState.texData->format) {
+                            const auto &texture = *textures[unit].state;
+                            const auto &sample = samples[unit];
+                            const auto &uv = coordinates[unit][pixel];
+                            ARGBColor texel;
+                            if (sample.sampler) {
 
-                                    case TextureBaseFormat::Alpha:
-                                        srcColor.a = _mm_mul_ps(srcColor.a, texColor.a);
-                                        break;
+                                texel = sample.sampler(*sample.first, texture.texParams, uv);
+                                if (sample.second) {
 
-                                    case TextureBaseFormat::LuminanceAlpha:
-                                    case TextureBaseFormat::RGBA:
-                                        srcColor.a = _mm_mul_ps(srcColor.a, texColor.a);
-                                    case TextureBaseFormat::Luminance:
-                                    case TextureBaseFormat::RGB:
-                                        srcColor.r = _mm_min_ps(_mm_set1_ps(1.0f), _mm_add_ps(srcColor.r, texColor.r));
-                                        srcColor.g = _mm_min_ps(_mm_set1_ps(1.0f), _mm_add_ps(srcColor.g, texColor.g));
-                                        srcColor.b = _mm_min_ps(_mm_set1_ps(1.0f), _mm_add_ps(srcColor.b, texColor.b));
-                                        break;
-
-                                    case TextureBaseFormat::Intensity:
-                                        srcColor.a = _mm_min_ps(_mm_set1_ps(1.0f), _mm_add_ps(srcColor.a, texColor.a));
-                                        srcColor.r = _mm_min_ps(_mm_set1_ps(1.0f), _mm_add_ps(srcColor.r, texColor.r));
-                                        srcColor.g = _mm_min_ps(_mm_set1_ps(1.0f), _mm_add_ps(srcColor.g, texColor.g));
-                                        srcColor.b = _mm_min_ps(_mm_set1_ps(1.0f), _mm_add_ps(srcColor.b, texColor.b));
-                                        break;
-                                    }
-                                    break;
-
-                                case GL_BLEND:
-                                    switch (texState.texData->format) {
-
-                                    case TextureBaseFormat::Alpha:
-                                        srcColor.a = _mm_mul_ps(srcColor.a, texColor.a);
-                                        break;
-
-                                    case TextureBaseFormat::LuminanceAlpha:
-                                    case TextureBaseFormat::RGBA:
-                                        srcColor.a = _mm_mul_ps(srcColor.a, texColor.a);
-                                    case TextureBaseFormat::Luminance:
-                                    case TextureBaseFormat::RGB:
-                                        srcColor.r = SIMD::lerp(texColor.r, srcColor.r, _mm_set1_ps(texState.texEnv.colorConstR));
-                                        srcColor.g = SIMD::lerp(texColor.g, srcColor.g, _mm_set1_ps(texState.texEnv.colorConstG));
-                                        srcColor.b = SIMD::lerp(texColor.b, srcColor.b, _mm_set1_ps(texState.texEnv.colorConstB));
-                                        break;
-
-                                    case TextureBaseFormat::Intensity:
-                                        srcColor.a = SIMD::lerp(texColor.a, srcColor.a, _mm_set1_ps(texState.texEnv.colorConstA));
-                                        srcColor.r = SIMD::lerp(texColor.r, srcColor.r, _mm_set1_ps(texState.texEnv.colorConstR));
-                                        srcColor.g = SIMD::lerp(texColor.g, srcColor.g, _mm_set1_ps(texState.texEnv.colorConstG));
-                                        srcColor.b = SIMD::lerp(texColor.b, srcColor.b, _mm_set1_ps(texState.texEnv.colorConstB));
-                                        break;
-                                    }
-                                    break;
+                                    const auto next = sample.sampler(*sample.second, texture.texParams, uv);
+                                    texel.a = interpolate(sample.blend, texel.a, next.a);
+                                    texel.r = interpolate(sample.blend, texel.r, next.r);
+                                    texel.g = interpolate(sample.blend, texel.g, next.g);
+                                    texel.b = interpolate(sample.blend, texel.b, next.b);
                                 }
                             }
                             else {
 
-                                ARGBColor args[3], result;
-
-                                auto &modeRGB = texState.texEnv.combineModeRGB;
-                                auto &modeAlpha = texState.texEnv.combineModeAlpha;
-
-                                //
-                                // Alpha
-                                //
-                                if (modeRGB != GL_DOT3_RGBA) {
-
-                                    // Read argument(s) and apply the modifiers
-                                    for (int argIdx = 0, n = texState.texEnv.numArgsAlpha; argIdx < n; argIdx++) {
-
-                                        auto &arg = args[argIdx];
-                                        auto &src = texState.texEnv.sourceAlpha[argIdx];
-                                        auto &mod = texState.texEnv.operandAlpha[argIdx];
-
-                                        switch (src) {
-
-                                        case GL_TEXTURE:
-                                            arg.a = texColor.a;
-                                            break;
-
-                                        case GL_CONSTANT:
-                                            arg.a = _mm_set1_ps(texState.texEnv.colorConstA);
-                                            break;
-
-                                        case GL_PRIMARY_COLOR:
-                                            arg.a = primaryColor.a;
-                                            break;
-
-                                        case GL_PREVIOUS:
-                                            arg.a = srcColor.a;
-                                            break;
-                                        }
-
-                                        if (mod == GL_ONE_MINUS_SRC_ALPHA) {
-
-                                            arg.a = _mm_sub_ps(_mm_set1_ps(1.0f), arg.a);
-                                        }
-                                    }
-
-                                    // Combine alpha
-                                    switch (modeAlpha) {
-
-                                    case GL_REPLACE:
-                                        result.a = args[0].a;
-                                        break;
-
-                                    case GL_MODULATE:
-                                        result.a = _mm_mul_ps(args[0].a, args[1].a);
-                                        break;
-
-                                    case GL_ADD:
-                                        result.a = _mm_add_ps(args[0].a, args[1].a);
-                                        break;
-
-                                    case GL_ADD_SIGNED:
-                                        result.a = _mm_sub_ps(_mm_add_ps(args[0].a, args[1].a), _mm_set1_ps(0.5f));
-                                        break;
-
-                                    case GL_SUBTRACT:
-                                        result.a = _mm_sub_ps(args[0].a, args[1].a);
-                                        break;
-
-                                    case GL_INTERPOLATE:
-                                        result.a = SIMD::lerp(args[2].a, args[1].a, args[0].a);
-                                        break;
-                                    }
-                                }
-
-                                //
-                                // RGB
-                                //
-                                for (int argIdx = 0, n = texState.texEnv.numArgsRGB; argIdx < n; argIdx++) {
-
-                                    auto &src = texState.texEnv.sourceRGB[argIdx];
-                                    auto &mod = texState.texEnv.operandRGB[argIdx];
-                                    auto &arg = args[argIdx];
-
-                                    // Read argument(s) and apply the modifiers
-                                    switch (src) {
-
-                                    case GL_TEXTURE:
-                                        arg = texColor;
-                                        break;
-
-                                    case GL_CONSTANT:
-                                        arg.a = _mm_set1_ps(texState.texEnv.colorConstA);
-                                        arg.r = _mm_set1_ps(texState.texEnv.colorConstR);
-                                        arg.g = _mm_set1_ps(texState.texEnv.colorConstG);
-                                        arg.b = _mm_set1_ps(texState.texEnv.colorConstB);
-                                        break;
-
-                                    case GL_PRIMARY_COLOR:
-                                        arg = primaryColor;
-                                        break;
-
-                                    case GL_PREVIOUS:
-                                        arg = srcColor;
-                                        break;
-                                    }
-
-                                    switch (mod) {
-
-                                    case GL_SRC_COLOR:
-                                        break;
-
-                                    case GL_ONE_MINUS_SRC_COLOR:
-                                        arg.r = _mm_sub_ps(_mm_set1_ps(1.0f), arg.r);
-                                        arg.g = _mm_sub_ps(_mm_set1_ps(1.0f), arg.g);
-                                        arg.b = _mm_sub_ps(_mm_set1_ps(1.0f), arg.b);
-                                        break;
-
-                                    case GL_SRC_ALPHA:
-                                        arg.r = arg.a;
-                                        arg.g = arg.a;
-                                        arg.b = arg.a;
-                                        break;
-
-                                    case GL_ONE_MINUS_SRC_ALPHA:
-                                        arg.r = _mm_sub_ps(_mm_set1_ps(1.0f), arg.a);
-                                        arg.g = _mm_sub_ps(_mm_set1_ps(1.0f), arg.a);
-                                        arg.b = _mm_sub_ps(_mm_set1_ps(1.0f), arg.a);
-                                        break;
-                                    }
-                                }
-
-                                // Combine red, green and blue
-                                switch (modeRGB) {
-
-                                case GL_REPLACE:
-                                    result.r = args[0].r;
-                                    result.g = args[0].g;
-                                    result.b = args[0].b;
-                                    break;
-
-                                case GL_MODULATE:
-                                    result.r = _mm_mul_ps(args[0].r, args[1].r);
-                                    result.g = _mm_mul_ps(args[0].g, args[1].g);
-                                    result.b = _mm_mul_ps(args[0].b, args[1].b);
-                                    break;
-
-                                case GL_ADD:
-                                    result.r = _mm_add_ps(args[0].r, args[1].r);
-                                    result.g = _mm_add_ps(args[0].g, args[1].g);
-                                    result.b = _mm_add_ps(args[0].b, args[1].b);
-                                    break;
-
-                                case GL_ADD_SIGNED:
-                                    result.r = _mm_sub_ps(_mm_add_ps(args[0].r, args[1].r), _mm_set1_ps(0.5f));
-                                    result.g = _mm_sub_ps(_mm_add_ps(args[0].g, args[1].g), _mm_set1_ps(0.5f));
-                                    result.b = _mm_sub_ps(_mm_add_ps(args[0].b, args[1].b), _mm_set1_ps(0.5f));
-                                    break;
-
-                                case GL_SUBTRACT:
-                                    result.r = _mm_sub_ps(args[0].r, args[1].r);
-                                    result.g = _mm_sub_ps(args[0].g, args[1].g);
-                                    result.b = _mm_sub_ps(args[0].b, args[1].b);
-                                    break;
-
-                                case GL_DOT3_RGB:
-                                    result.r = SIMD::dot3(args[0].r, args[1].r, args[0].g, args[1].g, args[0].b, args[1].b);
-                                    result.g = result.r;
-                                    result.b = result.r;
-                                    break;
-
-                                case GL_DOT3_RGBA:
-                                    result.a = SIMD::dot3(args[0].r, args[1].r, args[0].g, args[1].g, args[0].b, args[1].b);
-                                    result.r = result.a;
-                                    result.g = result.a;
-                                    result.b = result.a;
-                                    break;
-
-                                case GL_INTERPOLATE:
-                                    result.r = SIMD::lerp(args[2].r, args[1].r, args[0].r);
-                                    result.g = SIMD::lerp(args[2].g, args[1].g, args[0].g);
-                                    result.b = SIMD::lerp(args[2].b, args[1].b, args[0].b);
-                                    break;
-                                }
-
-                                srcColor.a = _mm_mul_ps(result.a, _mm_set1_ps(texState.texEnv.colorScaleA));
-                                srcColor.r = _mm_mul_ps(result.r, _mm_set1_ps(texState.texEnv.colorScaleRGB));
-                                srcColor.g = _mm_mul_ps(result.g, _mm_set1_ps(texState.texEnv.colorScaleRGB));
-                                srcColor.b = _mm_mul_ps(result.b, _mm_set1_ps(texState.texEnv.colorScaleRGB));
+                                texel = texture.texData->sampleFace(uv);
                             }
+                            applyTexture(color, texel, primary, texture.texEnv, texture.texData->format);
+                        }
+                        if (alphaTest && !passesTest(alphaFunction, color.a, alphaReference)) {
 
-                            // Not quite sure about that
-                            //srcColor.a = SIMD::clamp01(srcColor.a);
-                            //srcColor.r = SIMD::clamp01(srcColor.r);
-                            //srcColor.g = SIMD::clamp01(srcColor.g);
-                            //srcColor.b = SIMD::clamp01(srcColor.b);
+                            continue;
+                        }
+                        if (writeLateDepth) {
+
+                            depth[pixel] = depths[pixel];
                         }
 
-
-                        //
-                        // Alpha testing
-                        //
-                        if (alphaTesting.isEnabled()) {
-
-                            QFloat refVal = _mm_set1_ps(alphaTesting.getReferenceValue());
-
-                            switch (alphaTesting.getTestFunction()) {
-
-                            case GL_NEVER: fragmentMask = _mm_setzero_si128(); break;
-                            case GL_LESS: fragmentMask = _mm_and_si128(fragmentMask, _mm_castps_si128(_mm_cmplt_ps(srcColor.a, refVal))); break;
-                            case GL_EQUAL: fragmentMask = _mm_and_si128(fragmentMask, _mm_castps_si128(_mm_cmpeq_ps(srcColor.a, refVal))); break;
-                            case GL_LEQUAL: fragmentMask = _mm_and_si128(fragmentMask, _mm_castps_si128(_mm_cmple_ps(srcColor.a, refVal))); break;
-                            case GL_GREATER: fragmentMask = _mm_and_si128(fragmentMask, _mm_castps_si128(_mm_cmpgt_ps(srcColor.a, refVal))); break;
-                            case GL_NOTEQUAL: fragmentMask = _mm_and_si128(fragmentMask, _mm_castps_si128(_mm_cmpneq_ps(srcColor.a, refVal))); break;
-                            case GL_GEQUAL: fragmentMask = _mm_and_si128(fragmentMask, _mm_castps_si128(_mm_cmpge_ps(srcColor.a, refVal))); break;
-                            case GL_ALWAYS: break;
-                            }
-
-                            // Check if any fragment survived the alpha test
-                            if (_mm_testz_si128(fragmentMask, fragmentMask) != 0) {
-
-                                goto nextQuad;
-                            }
-
-                            // The write to the depthbuffer can be defered after alpha testing is done. This makes
-                            // it possible to do a early depthbuffer test while maintaining the "natural" flow of
-                            // data as OpenGL specifies it.
-                            if (writeDepthAfterAlphaTest) {
-
-                                _mm_store_si128(
-
-                                    reinterpret_cast<QInt *>(depthBuffer),
-                                    SIMD::blend(depthBufferZ, currentZ, fragmentMask)
-                                );
-                            }
-                        }
-
-
-                        //
-                        // Blending with the color buffer
-                        //
 #ifdef SWGL_STM32_TOP_DOWN
-                        const int column = x - drawBuffer.getMinX();
-                        auto *bottom = drawBuffer.getColorRow(y) + column;
-                        auto *top = bottom - drawBuffer.getWidth();
-                        QInt quadBackbuffer = storeUnblendedColor ? _mm_setzero_si128() :
-                            _mm_set_epi32(top[1], top[0], bottom[1], bottom[0]);
+                        auto *row = pixel & 2 ? topColor : bottomColor;
+                        auto &target = row[x - minX + (pixel & 1)];
 #else
-                        QInt quadBackbuffer = _mm_load_si128(reinterpret_cast<QInt *>(colorBuffer));
+                        auto &target = colorBuffer[2 * (x - minX) + pixel];
 #endif
-                        QInt quadBlendingResult;
+                        const uint32_t previous = loadColor ? target : 0u;
+                        if (blend) {
 
-                        if (blending.isEnabled()) {
-
-                            // Convert the backbuffer colors back to floats
-                            const QFloat normalize = _mm_set1_ps(1.0f / 255.0f);
-                            const QInt mask = _mm_set1_epi32(0xff);
-
-                            ARGBColor dstColor;
-                            dstColor.a = _mm_mul_ps(normalize, _mm_cvtepi32_ps(_mm_srli_epi32(quadBackbuffer, 24)));
-                            dstColor.r = _mm_mul_ps(normalize, _mm_cvtepi32_ps(_mm_and_si128(_mm_srli_epi32(quadBackbuffer, 16), mask)));
-                            dstColor.g = _mm_mul_ps(normalize, _mm_cvtepi32_ps(_mm_and_si128(_mm_srli_epi32(quadBackbuffer, 8), mask)));
-                            dstColor.b = _mm_mul_ps(normalize, _mm_cvtepi32_ps(_mm_and_si128(quadBackbuffer, mask)));
-
-                            // Determine the source and destination blending factors
-                            ARGBColor srcFactor, dstFactor;
-
-                            switch (blending.getSourceFactor()) {
-
-                            case GL_ZERO:
-                                srcFactor.a = _mm_setzero_ps();
-                                srcFactor.r = _mm_setzero_ps();
-                                srcFactor.g = _mm_setzero_ps();
-                                srcFactor.b = _mm_setzero_ps();
-                                break;
-
-                            case GL_ONE:
-                                srcFactor.a = _mm_set1_ps(1.0f);
-                                srcFactor.r = _mm_set1_ps(1.0f);
-                                srcFactor.g = _mm_set1_ps(1.0f);
-                                srcFactor.b = _mm_set1_ps(1.0f);
-                                break;
-
-                            case GL_DST_COLOR:
-                                srcFactor = dstColor;
-                                break;
-
-                            case GL_ONE_MINUS_DST_COLOR:
-                                srcFactor.a = _mm_sub_ps(_mm_set1_ps(1.0f), dstColor.a);
-                                srcFactor.r = _mm_sub_ps(_mm_set1_ps(1.0f), dstColor.r);
-                                srcFactor.g = _mm_sub_ps(_mm_set1_ps(1.0f), dstColor.g);
-                                srcFactor.b = _mm_sub_ps(_mm_set1_ps(1.0f), dstColor.b);
-                                break;
-
-                            case GL_SRC_ALPHA:
-                                srcFactor.a = srcColor.a;
-                                srcFactor.r = srcColor.a;
-                                srcFactor.g = srcColor.a;
-                                srcFactor.b = srcColor.a;
-                                break;
-
-                            case GL_ONE_MINUS_SRC_ALPHA:
-                                srcFactor.a = _mm_sub_ps(_mm_set1_ps(1.0f), srcColor.a);
-                                srcFactor.r = _mm_sub_ps(_mm_set1_ps(1.0f), srcColor.a);
-                                srcFactor.g = _mm_sub_ps(_mm_set1_ps(1.0f), srcColor.a);
-                                srcFactor.b = _mm_sub_ps(_mm_set1_ps(1.0f), srcColor.a);
-                                break;
-
-                            case GL_DST_ALPHA:
-                                srcFactor.a = dstColor.a;
-                                srcFactor.r = dstColor.a;
-                                srcFactor.g = dstColor.a;
-                                srcFactor.b = dstColor.a;
-                                break;
-
-                            case GL_ONE_MINUS_DST_ALPHA:
-                                srcFactor.a = _mm_sub_ps(_mm_set1_ps(1.0f), dstColor.a);
-                                srcFactor.r = _mm_sub_ps(_mm_set1_ps(1.0f), dstColor.a);
-                                srcFactor.g = _mm_sub_ps(_mm_set1_ps(1.0f), dstColor.a);
-                                srcFactor.b = _mm_sub_ps(_mm_set1_ps(1.0f), dstColor.a);
-                                break;
-
-                            case GL_SRC_ALPHA_SATURATE:
-                                srcFactor.a = _mm_set1_ps(1.0f);
-                                srcFactor.r = _mm_min_ps(srcColor.a, _mm_sub_ps(_mm_set1_ps(1.0f), dstColor.a));
-                                srcFactor.g = _mm_min_ps(srcColor.a, _mm_sub_ps(_mm_set1_ps(1.0f), dstColor.a));
-                                srcFactor.b = _mm_min_ps(srcColor.a, _mm_sub_ps(_mm_set1_ps(1.0f), dstColor.a));
-                                break;
-                            }
-
-                            switch (blending.getDestinationFactor()) {
-
-                            case GL_ZERO:
-                                dstFactor.a = _mm_setzero_ps();
-                                dstFactor.r = _mm_setzero_ps();
-                                dstFactor.g = _mm_setzero_ps();
-                                dstFactor.b = _mm_setzero_ps();
-                                break;
-
-                            case GL_ONE:
-                                dstFactor.a = _mm_set1_ps(1.0f);
-                                dstFactor.r = _mm_set1_ps(1.0f);
-                                dstFactor.g = _mm_set1_ps(1.0f);
-                                dstFactor.b = _mm_set1_ps(1.0f);
-                                break;
-
-                            case GL_SRC_COLOR:
-                                dstFactor = srcColor;
-                                break;
-
-                            case GL_ONE_MINUS_SRC_COLOR:
-                                dstFactor.a = _mm_sub_ps(_mm_set1_ps(1.0f), srcColor.a);
-                                dstFactor.r = _mm_sub_ps(_mm_set1_ps(1.0f), srcColor.r);
-                                dstFactor.g = _mm_sub_ps(_mm_set1_ps(1.0f), srcColor.g);
-                                dstFactor.b = _mm_sub_ps(_mm_set1_ps(1.0f), srcColor.b);
-                                break;
-
-                            case GL_SRC_ALPHA:
-                                dstFactor.a = srcColor.a;
-                                dstFactor.r = srcColor.a;
-                                dstFactor.g = srcColor.a;
-                                dstFactor.b = srcColor.a;
-                                break;
-
-                            case GL_ONE_MINUS_SRC_ALPHA:
-                                dstFactor.a = _mm_sub_ps(_mm_set1_ps(1.0f), srcColor.a);
-                                dstFactor.r = _mm_sub_ps(_mm_set1_ps(1.0f), srcColor.a);
-                                dstFactor.g = _mm_sub_ps(_mm_set1_ps(1.0f), srcColor.a);
-                                dstFactor.b = _mm_sub_ps(_mm_set1_ps(1.0f), srcColor.a);
-                                break;
-
-                            case GL_DST_ALPHA:
-                                dstFactor.a = dstColor.a;
-                                dstFactor.r = dstColor.a;
-                                dstFactor.g = dstColor.a;
-                                dstFactor.b = dstColor.a;
-                                break;
-
-                            case GL_ONE_MINUS_DST_ALPHA:
-                                dstFactor.a = _mm_sub_ps(_mm_set1_ps(1.0f), dstColor.a);
-                                dstFactor.r = _mm_sub_ps(_mm_set1_ps(1.0f), dstColor.a);
-                                dstFactor.g = _mm_sub_ps(_mm_set1_ps(1.0f), dstColor.a);
-                                dstFactor.b = _mm_sub_ps(_mm_set1_ps(1.0f), dstColor.a);
-                                break;
-                            }
-
-                            // Perform the blending
-                            srcColor.a = _mm_add_ps(_mm_mul_ps(srcColor.a, srcFactor.a), _mm_mul_ps(dstColor.a, dstFactor.a));
-                            srcColor.r = _mm_add_ps(_mm_mul_ps(srcColor.r, srcFactor.r), _mm_mul_ps(dstColor.r, dstFactor.r));
-                            srcColor.g = _mm_add_ps(_mm_mul_ps(srcColor.g, srcFactor.g), _mm_mul_ps(dstColor.g, dstFactor.g));
-                            srcColor.b = _mm_add_ps(_mm_mul_ps(srcColor.b, srcFactor.b), _mm_mul_ps(dstColor.b, dstFactor.b));
+                            color = blendColor(color, previous, sourceFactor, destinationFactor);
                         }
-
-                        quadBlendingResult = getIntegerRGBA(srcColor);
-#ifdef SWGL_STM32_TOP_DOWN
-                        if (storeUnblendedColor) {
-
-                            if (SIMD::extract<0>(fragmentMask)) { bottom[0] = SIMD::extract<0>(quadBlendingResult); }
-                            if (SIMD::extract<1>(fragmentMask)) { bottom[1] = SIMD::extract<1>(quadBlendingResult); }
-                            if (SIMD::extract<2>(fragmentMask)) { top[0] = SIMD::extract<2>(quadBlendingResult); }
-                            if (SIMD::extract<3>(fragmentMask)) { top[1] = SIMD::extract<3>(quadBlendingResult); }
-                            goto nextQuad;
-                        }
-#endif
-
-
-                        //
-                        // Color masking
-                        //
-                        quadBlendingResult = SIMD::mask(
-
-                            quadBlendingResult,
-                            quadBackbuffer,
-                            _mm_set1_epi32(colorMask.getMask())
-                        );
-
-
-                        //
-                        // Store final color in the color buffer
-                        //
-#ifdef SWGL_STM32_TOP_DOWN
-                        const auto color = SIMD::blend(quadBackbuffer, quadBlendingResult, fragmentMask);
-                        bottom[0] = SIMD::extract<0>(color);
-                        bottom[1] = SIMD::extract<1>(color);
-                        top[0] = SIMD::extract<2>(color);
-                        top[1] = SIMD::extract<3>(color);
-#else
-                        _mm_store_si128(
-
-                            reinterpret_cast<QInt *>(colorBuffer),
-                            SIMD::blend(quadBackbuffer, quadBlendingResult, fragmentMask)
-                        );
-#endif
+                        target = (packColor(color) & colorMask) | (previous & ~colorMask);
                     }
-
-                nextQuad:
-
-                    // Update edge equation values with respect to the change in x
-                    edgeValue[0] = _mm_add_epi32(edgeValue[0], edgeDX[0]);
-                    edgeValue[1] = _mm_add_epi32(edgeValue[1], edgeDX[1]);
-                    edgeValue[2] = _mm_add_epi32(edgeValue[2], edgeDX[2]);
-
-                    // Update buffer address
-#ifndef SWGL_STM32_TOP_DOWN
-                    colorBuffer += 4;
-#endif
-                    depthBuffer += 4;
                 }
-
-                // Update edge equation values with respect to the change in y
-                edgeValue[0] = _mm_add_epi32(edgeValue[0], edgeDY[0]);
-                edgeValue[1] = _mm_add_epi32(edgeValue[1], edgeDY[1]);
-                edgeValue[2] = _mm_add_epi32(edgeValue[2], edgeDY[2]);
-
-                // Update buffer address
-#ifndef SWGL_STM32_TOP_DOWN
-                colorBuffer += bufferStride;
-#endif
-                depthBuffer += bufferStride;
             }
         }
-
         return true;
     }
 }
-
-#undef GET_GRADIENT_VALUE_PERSP
-#undef GET_GRADIENT_VALUE_AFFINE
-#undef SETUP_GRADIENT_EQ
-#undef DEFINE_GRADIENT
-#undef GRADIENT_DY
-#undef GRADIENT_DX
-#undef GRADIENT_VALUE

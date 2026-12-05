@@ -88,12 +88,6 @@
     <Filter Include="Quelldateien\Rendering\Renderer\Commands">
       <UniqueIdentifier>{cae520f5-0eab-4527-a054-312f5995a7fb}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Headerdateien\Utility\Aligned Allocator">
-      <UniqueIdentifier>{38d09d0e-9748-44c7-b5a8-a477de328112}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Headerdateien\Utility\SIMD">
-      <UniqueIdentifier>{d597e00b-c5ab-4099-9b5e-2e3569c41d02}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Headerdateien\Utility\Lockfree Queue">
       <UniqueIdentifier>{9622d77c-0ec6-4bd4-b168-60aea7342660}</UniqueIdentifier>
     </Filter>
@@ -192,14 +186,11 @@
     <ClInclude Include="CommandPoisonPill.h">
       <Filter>Headerdateien\Rendering\Renderer\Commands</Filter>
     </ClInclude>
-    <ClInclude Include="AlignedAllocator.h">
-      <Filter>Headerdateien\Utility\Aligned Allocator</Filter>
-    </ClInclude>
     <ClInclude Include="VertexDataArray.h">
       <Filter>Headerdateien\Vertex Pipeline\Vertex Array</Filter>
     </ClInclude>
-    <ClInclude Include="SIMD.h">
-      <Filter>Headerdateien\Utility\SIMD</Filter>
+    <ClInclude Include="RasterMath.h">
+      <Filter>Headerdateien\Utility</Filter>
     </ClInclude>
     <ClInclude Include="TextureManager.h">
       <Filter>Headerdateien\Rendering\Texture</Filter>

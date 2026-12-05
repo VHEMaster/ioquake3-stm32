@@ -6,7 +6,7 @@ The repository is a single project with vendored sources (no submodules). Source
 
 - ioq3-desktop: native desktop reference using GL1. The default preset uses loadable baseq3 and missionpack modules. The host-static-debug preset links the three baseq3 modules with a static VM dispatcher.
 - qagame-static, cgame-static, ui-static and three missionpack variants: independent compile-only archives. The static desktop preset uses its own isolated baseq3 archives.
-- swgl-static / swgl-reference: original Windows/SSE implementation and reference DLL; not an ARM port and not yet connected to ioq3-desktop.
+- swgl-static / swgl-reference: Windows WGL build and reference DLL using the same scalar rasterizer as swgl-portable.
 - ioq3-CM7 / ioq3-CM4: internal-flash smoke firmware. CM7 sets the board clock and initializes and smoke-tests SDRAM and QSPI using HAL and BSP. CM4 uses CMSIS.
 - fatfs-static, freertos-static, lwip-static: independent ARM archives, not yet linked.
 - platform-smoke: native host CTest sanity test.
@@ -17,7 +17,7 @@ The repository is a single project with vendored sources (no submodules). Source
 2. Validate the CM7 board clock, SDRAM, MPU, data cache and QSPI startup on the STM32H747I-DISCO.
 3. Validate a local match and map restart with the statically linked desktop baseq3 engine and game assets.
 4. Introduce host/STM32 platform contracts, remove archive reading on embedded builds, implement FatFs loose-file backend.
-5. Introduce scalar swGL implementation with SSE reference comparisons on host.
+5. Use the shared scalar swGL rasterizer on desktop and STM32.
 6. Link engine, renderer, modules and platform on STM32. Profile actual memory and speed before optimizing.
 7. Add display, input, audio and LwIP Ethernet integration incrementally.
 

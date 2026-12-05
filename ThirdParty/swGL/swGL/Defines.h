@@ -21,9 +21,6 @@
 #define PACKED(decl) decl __attribute__((__packed__))
 #endif
 
-// Enables avx2 instructions to gather texture samples (if avx2 is available).
-#define SWGL_USE_AVX2_GATHER 0
-
 // Whether swGL should use hardware gamma correction, or not
 #define SWGL_USE_HARDWARE_GAMMA 1
 

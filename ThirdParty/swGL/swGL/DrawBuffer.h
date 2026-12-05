@@ -2,7 +2,6 @@
 
 #include <vector>
 #include <memory>
-#include "AlignedAllocator.h"
 
 namespace SWGL {
 
@@ -11,7 +10,7 @@ namespace SWGL {
 
     // Type aliases
     template<typename T>
-    using BufferType = std::vector<T, AlignedAllocator<T, 16>>;
+    using BufferType = std::vector<T>;
 
     using ColorBuffer = BufferType<unsigned int>;
     using DepthBuffer = BufferType<unsigned int>;

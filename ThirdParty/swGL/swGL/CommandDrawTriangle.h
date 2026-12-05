@@ -26,9 +26,7 @@ namespace SWGL {
             TextureDataPtr texData;
             TextureParameter texParams;
             TextureEnvironment texEnv;
-#ifdef SWGL_SYNC_DRAW
             bool is2D;
-#endif
 
         } textures[SWGL_MAX_TEXTURE_UNITS];
     };

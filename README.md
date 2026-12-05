@@ -63,7 +63,7 @@ cmake --build --preset host-game-modules
 cmake --build --preset host-swgl
 ```
 
-The latter builds the Windows/SSE swGL library and reference OpenGL32.dll in build/host-debug/swgl-reference. It is not yet integrated with the SDL OpenGL backend; do not replace the system OpenGL DLL. Static game archives are compile-only until their duplicate global symbols are isolated.
+The latter builds the Windows swGL library and reference OpenGL32.dll in build/host-debug/swgl-reference. It is not yet integrated with the SDL OpenGL backend; do not replace the system OpenGL DLL. Static game archives are compile-only until their duplicate global symbols are isolated.
 
 ## 3. Prepare game data and run on PC
 
@@ -114,7 +114,7 @@ Use one preset for both generation and build. The executable and any renderer mo
 | `host-swgl-debug` | swGL through SDL | Dynamic |
 | `host-static-swgl-debug` | swGL through SDL | Static baseq3 |
 
-The portable swGL library uses SSE4.1 on x86 by default and scalar operations on ARM. Use `-DSWGL_SIMD=scalar` when configuring a desktop preset to exercise the ARM-compatible code path. On Windows the standalone WGL reference is still available via the `host-swgl` build preset.
+The portable swGL library uses the same scalar rasterizer on desktop and STM32. On Windows the standalone WGL reference is still available via the `host-swgl` build preset.
 
 ## 4. STM32H747I-DISCO tools
 

@@ -120,9 +120,7 @@ namespace SWGL {
                     texState.texEnv = unit.texEnv;
                     texState.texData = texObj->data;
                     texState.texParams = texObj->parameter;
-#ifdef SWGL_SYNC_DRAW
                     texState.is2D = texObj->target == GL_TEXTURE_2D;
-#endif
                     continue;
                 }
             }
