@@ -84,52 +84,6 @@
             ],
             "preLaunchTask": "Build host debug",
             "console": "integratedTerminal"
-        },
-        {
-            "name": "STM32 CM7 (ST-LINK)",
-            "type": "cppdbg",
-            "request": "launch",
-            "program": "${workspaceFolder}/build/stm32-debug/ioq3-CM7.elf",
-            "cwd": "${workspaceFolder}",
-            "preLaunchTask": "Build STM32 debug",
-            "MIMode": "gdb",
-            "miDebuggerPath": "arm-none-eabi-gdb",
-            "miDebuggerServerAddress": "127.0.0.1:61234",
-            "debugServerPath": "${env:WINDIR}/System32/WindowsPowerShell/v1.0/powershell.exe",
-            "debugServerArgs": "-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"${workspaceFolder}/Scripts/Start-StlinkGdbServer.ps1\" -Port 61234",
-            "serverStarted": "Waiting for debugger connection",
-            "filterStdout": true,
-            "filterStderr": true,
-            "serverLaunchTimeout": 20000,
-            "stopAtEntry": true,
-            "launchCompleteCommand": "exec-continue",
-            "hardwareBreakpoints": {
-                "require": true
-            },
-            "postRemoteConnectCommands": [
-                {
-                    "description": "Program the CM7 ELF",
-                    "text": "-target-download"
-                },
-                {
-                    "description": "Reset the target",
-                    "text": "-interpreter-exec console \"monitor reset\""
-                }
-            ]
-        },
-        {
-            "name": "STM32 CM4 (ST-LINK)",
-            "type": "cortex-debug",
-            "request": "launch",
-            "servertype": "stlink",
-            "device": "STM32H747XI",
-            "interface": "swd",
-            "cwd": "${workspaceFolder}",
-            "executable": "${workspaceFolder}/build/stm32-debug/ioq3-CM4.elf",
-            "numberOfProcessors": 2,
-            "targetProcessor": 1,
-            "runToEntryPoint": "main",
-            "preLaunchTask": "Build STM32 debug"
         }
     ]
 }

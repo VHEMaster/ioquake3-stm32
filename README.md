@@ -105,7 +105,19 @@ The asset-free test checks dispatcher selection, packed syscalls, nested calls a
 
 ## 4. STM32H747I-DISCO tools
 
-Install [STM32CubeCLT](https://www.st.com/en/development-tools/stm32cubeclt.html) or Arm GNU Toolchain (arm-none-eabi-gcc/g++/gdb/objcopy/size) plus the ST-LINK GDB server and [STM32CubeProgrammer](https://www.st.com/en/development-tools/stm32cubeprog.html). Install the ST-LINK USB driver if needed. Add the toolchain bin and STM32CubeProgrammer bin directories to PATH before opening VS Code. Use Arm GNU Toolchain 13.x or a supported newer release, including newlib/nano and nosys specs.
+### Build and debug in STM32CubeIDE
+
+Use [STM32CubeIDE 2.0 or later](https://www.st.com/en/development-tools/stm32cubeide.html) with CMake 3.30.8 or later. Select the STM32 MCU ARM GCC toolchain in the import wizard so CubeIDE adds its compiler to PATH for the build.
+
+1. Open **File → STM32 Project Create/Import → Import STM32 Project** and choose the existing CMake source option. Use the repository root containing `CMakeLists.txt` and `CMakePresets.json` as the source directory. For the first debug session, choose `STM32H747XIH6` and **Cortex-M7**.
+2. In **Project Properties → C/C++ Build → CMake Settings**, select the preset **STM32H747I-DISCO Debug** (`stm32-debug`). Use **Project → Build Project**. The preset builds both ELF files.
+3. Open **Debug Configurations → STM32 C/C++ Application** and create a configuration for the imported project. In **Main**, select `build/stm32-debug/ioq3-CM7.elf` from the repository. In **Debugger**, select **ST-LINK (ST-LINK GDB server)** and **SWD**, with access port **AP0** if the port is set manually. Leave image download enabled and set the startup breakpoint to `main`. Click **Debug**.
+
+For a CM4 session, use `build/stm32-debug/ioq3-CM4.elf` and access port **AP3**. See [AN5286](https://www.st.com/resource/en/application_note/an5286-stm32h7x5x7-dualcore-microcontroller-debugging-stmicroelectronics.pdf) for the order and reset settings for debugging both cores together.
+
+### Command-line build and flash
+
+Install [STM32CubeCLT](https://www.st.com/en/development-tools/stm32cubeclt.html) or Arm GNU Toolchain (arm-none-eabi-gcc/g++/gdb/objcopy/size) plus the ST-LINK GDB server and [STM32CubeProgrammer](https://www.st.com/en/development-tools/stm32cubeprog.html). Install the ST-LINK USB driver if needed. Add the toolchain bin and STM32CubeProgrammer bin directories to PATH for command-line use. Use Arm GNU Toolchain 13.x or a supported newer release, including newlib/nano and nosys specs.
 
 Check:
 
@@ -126,10 +138,6 @@ The vendor startup/system/linker files are from CubeH7 v1.13.1. The smoke firmwa
 ```powershell
 cmake --build --preset stm32-middleware
 ```
-
-For CM7 debugging on Windows, enable the [Microsoft C/C++ extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode.cpptools). In Run and Debug, select **STM32 CM7 (ST-LINK)** and press F5. VS Code builds `stm32-debug`, locates ST-LINK GDB Server and STM32CubeProgrammer on PATH or in a standard STM32Cube installation, programs the CM7 ELF and runs to `main`. The Debug Console shows the tool paths and server startup output. Press F5 to continue and use Pause to halt CM7.
-
-**STM32 CM4 (ST-LINK)** uses Cortex-Debug. If tool discovery fails for that profile, set `armToolchainPath`, `serverpath` and `stm32cubeprogrammer` in your local launch configuration.
 
 To program both internal-flash images (or use the Flash both STM32 cores task):
 
@@ -177,7 +185,7 @@ The SDRAM smoke check writes two patterns to the start, end and power-of-two wor
 - [CMake Presets](https://cmake.org/cmake/help/latest/manual/cmake-presets.7.html)
 - [Microsoft C/C++ launch configuration](https://code.visualstudio.com/docs/cpp/launch-json-reference)
 - [ST-LINK GDB server user manual](https://www.st.com/resource/en/user_manual/um2576-stm32cubeide-stlink-gdb-server-stmicroelectronics.pdf)
-- [Cortex-Debug launch attributes](https://github.com/Marus/cortex-debug/blob/master/debug_attributes.md)
+- [Using CMake in STM32CubeIDE (AN5952)](https://www.st.com/resource/en/application_note/an5952-how-to-use-cmake-in-stm32cubeide-stmicroelectronics.pdf)
 
 See [architecture](Documentation/Architecture.md), [asset layout](Documentation/Assets.md) and [middleware](Documentation/Middleware.md). Build and hardware status must be established by actual build logs and board tests; configuration files alone are not evidence of a working firmware.
 
