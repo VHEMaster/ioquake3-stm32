@@ -74,18 +74,26 @@ redo:
 	return v;
 }
 
-void SND_setup(void) {
+qboolean SND_setup(void) {
 	sndBuffer *p, *q;
-	cvar_t	*cv;
-	int scs;
-
-	cv = Cvar_Get( "com_soundMegs", DEF_COMSOUNDMEGS, CVAR_LATCH | CVAR_ARCHIVE );
-
-	scs = (cv->integer*1536);
+#ifdef IOQ3_PLATFORM_STM32
+	const int scs = BOARD_AUDIO_CACHE_BYTES / sizeof(sndBuffer);
+#else
+	cvar_t *cv = Cvar_Get( "com_soundMegs", DEF_COMSOUNDMEGS, CVAR_LATCH | CVAR_ARCHIVE );
+	const int scs = cv->integer * 1536;
+#endif
+	if ( scs <= 0 ) {
+		return qfalse;
+	}
 
 	buffer = malloc(scs*sizeof(sndBuffer) );
 	// allocate the stack based hunk allocator
 	sfxScratchBuffer = malloc(SND_CHUNK_SIZE * sizeof(short) * 4);	//Hunk_Alloc(SND_CHUNK_SIZE * sizeof(short) * 4);
+	if ( !buffer || !sfxScratchBuffer ) {
+		SND_shutdown();
+		Com_Printf( "Could not allocate sound sample cache.\n" );
+		return qfalse;
+	}
 	sfxScratchPointer = NULL;
 
 	inUse = scs*sizeof(sndBuffer);
@@ -98,12 +106,16 @@ void SND_setup(void) {
 	freelist = p + scs - 1;
 
 	Com_Printf("Sound memory manager started\n");
+	return qtrue;
 }
 
 void SND_shutdown(void)
 {
-		free(sfxScratchBuffer);
-		free(buffer);
+	free(sfxScratchBuffer);
+	free(buffer);
+	sfxScratchBuffer = NULL;
+	buffer = NULL;
+	freelist = NULL;
 }
 
 /*
@@ -223,6 +235,18 @@ qboolean S_LoadSound( sfx_t *sfx )
 	data = S_CodecLoad(sfx->soundName, &info);
 	if(!data)
 		return qfalse;
+
+#ifdef IOQ3_PLATFORM_STM32
+	// Reject an effect that would exhaust the cache while it is being loaded.
+	const uint64_t maxSamples =
+		(BOARD_AUDIO_CACHE_BYTES / sizeof(sndBuffer)) * SND_CHUNK_SIZE;
+	if ( info.rate <= 0 || info.samples <= 0 || info.channels < 1 || info.channels > 2 ||
+	     ((uint64_t)info.samples * dma.speed + info.rate - 1U) / info.rate *
+	     info.channels >= maxSamples ) {
+		Hunk_FreeTempMemory(data);
+		return qfalse;
+	}
+#endif
 
 	if ( info.width == 1 ) {
 		Com_DPrintf(S_COLOR_YELLOW "WARNING: %s is a 8 bit audio file\n", sfx->soundName);

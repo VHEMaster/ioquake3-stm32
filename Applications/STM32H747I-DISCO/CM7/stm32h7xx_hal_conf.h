@@ -58,6 +58,12 @@
 #include "stm32h7xx_hal_ltdc.h"
 #endif
 
+#ifdef IOQ3_STM32_GAME
+#define HAL_SAI_MODULE_ENABLED
+#define USE_HAL_SAI_REGISTER_CALLBACKS 0U
+#include "stm32h7xx_hal_sai.h"
+#endif
+
 #define assert_param(expr) ((void)0U)
 
 #endif

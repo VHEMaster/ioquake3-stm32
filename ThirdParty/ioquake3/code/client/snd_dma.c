@@ -34,6 +34,9 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "client.h"
 
 void S_Update_( void );
+#ifdef IOQ3_PLATFORM_STM32
+static unsigned int audioEpoch;
+#endif
 void S_Base_StopAllSounds(void);
 void S_Base_StopBackgroundTrack( void );
 
@@ -394,7 +397,12 @@ void S_Base_BeginRegistration( void ) {
 	s_soundMuted = qfalse;		// we can play again
 
 	if (s_numSfx == 0) {
-		SND_setup();
+#ifndef IOQ3_PLATFORM_STM32
+		if ( !SND_setup() ) {
+			s_soundMuted = qtrue;
+			return;
+		}
+#endif
 
 		Com_Memset(s_knownSfx, '\0', sizeof(s_knownSfx));
 		Com_Memset(sfxHash, '\0', sizeof(sfx_t *) * LOOP_HASH);
@@ -1230,8 +1238,10 @@ void S_Base_Update( void ) {
 		Com_Printf ("----(%i)---- painted: %i\n", total, s_paintedtime);
 	}
 
+#ifndef IOQ3_PLATFORM_STM32
 	// add raw data from streamed samples
 	S_UpdateBackgroundTrack();
+#endif
 
 	// mix some sound
 	S_Update_();
@@ -1239,9 +1249,11 @@ void S_Base_Update( void ) {
 
 void S_GetSoundtime(void)
 {
+#ifndef IOQ3_PLATFORM_STM32
 	int		samplepos;
 	static	int		buffers;
 	static	int		oldsamplepos;
+#endif
 
 	if( CL_VideoRecording( ) )
 	{
@@ -1255,6 +1267,23 @@ void S_GetSoundtime(void)
 		return;
 	}
 
+#ifdef IOQ3_PLATFORM_STM32
+	const unsigned int played = SNDDMA_GetPlayedFrames();
+	unsigned int elapsed = played - audioEpoch;
+	if ( elapsed > 0x40000000U ) {
+		// Keep engine time in range and preserve the hardware ring index.
+		const unsigned int shift = elapsed - elapsed % dma.fullsamples;
+		audioEpoch += shift;
+		elapsed -= shift;
+		S_Base_StopAllSounds();
+		s_paintedtime = 0;
+	}
+	if ( s_paintedtime && elapsed >= (unsigned int)s_paintedtime ) {
+		++board_audio_underruns;
+	}
+	s_soundtime = (int)elapsed;
+	s_paintedtime = s_soundtime + dma.submission_chunk;
+#else
 	// it is possible to miscount buffers if it has wrapped twice between
 	// calls to S_Update.  Oh well.
 	samplepos = SNDDMA_GetDMAPos();
@@ -1287,34 +1316,45 @@ void S_GetSoundtime(void)
 	} else {
 		s_paintedtime = s_soundtime + dma.submission_chunk;
 	}
+#endif
 }
 
 
 void S_Update_(void) {
 	unsigned        endtime;
+#ifndef IOQ3_PLATFORM_STM32
 	static			float	lastTime = 0.0f;
 	float			ma, op;
 	float			thisTime, sane;
 	static			int ot = -1;
+#endif
 
 	if ( !s_soundStarted || s_soundMuted ) {
 		return;
 	}
 
+#ifndef IOQ3_PLATFORM_STM32
 	thisTime = Com_Milliseconds();
-
-	// Updates s_soundtime
+#endif
 	S_GetSoundtime();
-
+#ifdef IOQ3_PLATFORM_STM32
+	// The raw stream producer uses the freshly sampled playback clock.
+	S_UpdateBackgroundTrack();
+#else
 	if (s_soundtime == ot) {
 		return;
 	}
 	ot = s_soundtime;
+#endif
 
 	// clear any sound effects that end before the current time,
 	// and start any new sounds
 	S_ScanChannelStarts();
 
+#ifdef IOQ3_PLATFORM_STM32
+	// A guard at each end keeps the mixer away from the DMA playhead.
+	endtime = s_soundtime + dma.fullsamples - dma.submission_chunk;
+#else
 	sane = thisTime - lastTime;
 	if (sane<11) {
 		sane = 11;			// 85hz
@@ -1337,6 +1377,7 @@ void S_Update_(void) {
 	// never mix more than the complete buffer
 	if (endtime - s_soundtime > dma.fullsamples)
 		endtime = s_soundtime + dma.fullsamples;
+#endif
 
 
 
@@ -1346,7 +1387,9 @@ void S_Update_(void) {
 
 	SNDDMA_Submit ();
 
+#ifndef IOQ3_PLATFORM_STM32
 	lastTime = thisTime;
+#endif
 }
 
 
@@ -1509,6 +1552,20 @@ void S_FreeOldestSound( void ) {
 	sfx_t	*sfx;
 	sndBuffer	*buffer, *nbuffer;
 
+#ifdef IOQ3_PLATFORM_STM32
+	oldest = 0;
+	used = -1;
+	for (i=0 ; i < s_numSfx ; i++) {
+		sfx = &s_knownSfx[i];
+		if (sfx->inMemory && sfx->soundData && (used < 0 || sfx->lastTimeUsed < oldest)) {
+			used = i;
+			oldest = sfx->lastTimeUsed;
+		}
+	}
+	if ( used < 0 ) {
+		Com_Error( ERR_FATAL, "Sound sample cache has no evictable blocks" );
+	}
+#else
 	oldest = Com_Milliseconds();
 	used = 0;
 
@@ -1520,6 +1577,7 @@ void S_FreeOldestSound( void ) {
 		}
 	}
 
+#endif
 	sfx = &s_knownSfx[used];
 
 	Com_DPrintf("S_FreeOldestSound: freeing sound %s\n", sfx->soundName);
@@ -1570,6 +1628,13 @@ qboolean S_Base_Init( soundInterface_t *si ) {
 	s_testsound = Cvar_Get ("s_testsound", "0", CVAR_CHEAT);
 
 	r = SNDDMA_Init();
+#ifdef IOQ3_PLATFORM_STM32
+	if ( r && !SND_setup() ) {
+		SNDDMA_Shutdown();
+		return qfalse;
+	}
+	audioEpoch = 0U;
+#endif
 
 	if ( r ) {
 		s_soundStarted = 1;

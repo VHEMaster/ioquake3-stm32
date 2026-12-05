@@ -188,10 +188,16 @@ CM7 enables I-cache and D-cache after initializing the external memory and its M
 
 Debug or program `build/stm32-game/ioq3-CM7.elf` with ST-LINK through AP0. The ELF uses flash in both banks and leaves the first 128 KiB sector of bank 2 for the current CM4 image. Use the ELF with sector erase so the programmer skips that sector. Option bytes stay at their existing settings.
 
-The firmware shows the LCD console during initialization, starts a local server and automatically runs `devmap pro-q3dm13`. swGL renders at 400 × 240 and presents on the 800 × 480 LCD. The CM7 board buttons provide game input. The game can play RoQ cinematics from the SD card. Audio, bots and external networking are disabled in this build. Check `board_game_stage == BOARD_GAME_PLAYING` and an increasing `board_game_frames` in CubeIDE. On an engine error, inspect `board_game_error` or read the message on the LCD.
+The firmware shows the LCD console during initialization, starts a local server and automatically runs `devmap pro-q3dm13`. swGL renders at 400 × 240 and presents on the 800 × 480 LCD. The CM7 board buttons provide game input. The game can play RoQ cinematics from the SD card. Game audio uses the headphone jack (CN11). RoQ video plays without audio on STM32. Bots and external networking are disabled in this build. Check `board_game_stage == BOARD_GAME_PLAYING` and an increasing `board_game_frames` in CubeIDE. On an engine error, inspect `board_game_error` or read the message on the LCD.
 
 
 Game memory uses the ioquake3 zone and hunk as well as the Newlib heap in SDRAM. The zone and Newlib both reuse freed allocations, while the hunk retains level data until it is cleared. The RoQ decoder allocates its frame buffers, codebooks and file workspace from the SDRAM heap when playback starts and frees them when the last cinematic closes.
+
+### CM7 headphone audio
+
+The WM8994 codec receives 16-bit stereo PCM at 16 kHz from SAI1 over circular DMA. The ring uses spare space in the non-cacheable LCD reservation, and the default 1000 ms costs 64,000 bytes. Pass `-DIOQ3_STM32_AUDIO_BUFFER_MS=1500` to the game CMake preset to change the duration, or edit the default in `Applications/STM32H747I-DISCO/CM7/board_audio_config.h`. Supported values are 100–2000 ms. The sample cache is capped at 768 KiB and only one raw stream is reserved for music.
+
+In CubeIDE, inspect `board_audio_underruns` and `board_audio_dma_errors`. The game thread supplies new samples. A stall longer than the buffered audio can still cause an underrun.
 
 ### Execute the game from QSPI
 

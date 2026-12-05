@@ -33,12 +33,16 @@ add_library(ioq3-engine STATIC
     "${SOURCE_DIR}/null/null_input.c"
     "${BOARD_DIR}/CM7/game_net.c"
     "${BOARD_DIR}/CM7/game_glimp.c")
-target_include_directories(ioq3-engine PRIVATE "${SOURCE_DIR}"
+set(IOQ3_STM32_AUDIO_BUFFER_MS "" CACHE STRING "Override the CM7 headphone PCM buffer duration in milliseconds")
+target_include_directories(ioq3-engine PRIVATE "${SOURCE_DIR}" "${BOARD_DIR}/CM7"
     "${SOURCE_DIR}/thirdparty/SDL2-2.32.8/include"
     ${CLIENT_INCLUDE_DIRS} ${RENDERER_INCLUDE_DIRS})
 target_compile_definitions(ioq3-engine PRIVATE
     BOTLIB IOQ3_PLATFORM_STM32 IOQ3_STATIC_BASEQ3 IOQ3_LOOSE_FILES
     USE_INTERNAL_SDL_HEADERS USE_INTERNAL_JPEG USE_INTERNAL_ZLIB ${CLIENT_DEFINITIONS})
+if(NOT IOQ3_STM32_AUDIO_BUFFER_MS STREQUAL "")
+    target_compile_definitions(ioq3-engine PRIVATE IOQ3_STM32_AUDIO_BUFFER_MS=${IOQ3_STM32_AUDIO_BUFFER_MS})
+endif()
 target_link_libraries(ioq3-engine PRIVATE stm32-cm7-options swgl-portable)
 target_compile_options(ioq3-engine PRIVATE -Os -g3)
 target_compile_options(swgl-portable PRIVATE -Os)
@@ -83,10 +87,19 @@ function(add_board_game target board_linker)
     file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/ioq3-game.ld" CONTENT "${script}" @ONLY)
 
     target_sources(${target} PRIVATE
+        "${BOARD_DIR}/CM7/board_audio.c"
         "${BOARD_DIR}/CM7/board_buttons.c"
+        "${hal}/Src/stm32h7xx_hal_sai.c"
+        "${hal}/Src/stm32h7xx_hal_sai_ex.c"
+        "${bsp}/../Components/wm8994/wm8994.c"
+        "${bsp}/../Components/wm8994/wm8994_reg.c"
         "${BOARD_DIR}/CM7/game_system.c"
         "${BOARD_DIR}/CM7/game_files.c")
+    target_include_directories(${target} PRIVATE "${bsp}/../Components/wm8994")
     target_compile_definitions(${target} PRIVATE IOQ3_STM32_GAME)
+    if(NOT IOQ3_STM32_AUDIO_BUFFER_MS STREQUAL "")
+        target_compile_definitions(${target} PRIVATE IOQ3_STM32_AUDIO_BUFFER_MS=${IOQ3_STM32_AUDIO_BUFFER_MS})
+    endif()
     # Console formatting, cvars and map data use floating-point stdio.
     target_link_options(${target} PRIVATE "LINKER:-u,_printf_float" "LINKER:-u,_scanf_float")
     target_link_libraries(${target} PRIVATE ioq3-engine swgl-portable m)

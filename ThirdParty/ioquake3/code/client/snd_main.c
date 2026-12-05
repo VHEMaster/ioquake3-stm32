@@ -471,13 +471,10 @@ S_Init
 */
 void S_Init( void )
 {
-#ifndef IOQ3_PLATFORM_STM32
 	cvar_t		*cv;
 	qboolean	started = qfalse;
 
 	Com_Printf( "------ Initializing Sound ------\n" );
-
-#endif
 	s_volume = Cvar_Get( "s_volume", "0.8", CVAR_ARCHIVE );
 	s_musicVolume = Cvar_Get( "s_musicvolume", "0.25", CVAR_ARCHIVE );
 	s_muted = Cvar_Get("s_muted", "0", CVAR_ROM);
@@ -486,7 +483,6 @@ void S_Init( void )
 	s_muteWhenMinimized = Cvar_Get( "s_muteWhenMinimized", "0", CVAR_ARCHIVE );
 	s_muteWhenUnfocused = Cvar_Get( "s_muteWhenUnfocused", "0", CVAR_ARCHIVE );
 
-#ifndef IOQ3_PLATFORM_STM32
 	cv = Cvar_Get( "s_initsound", "1", 0 );
 	if( !cv->integer ) {
 		Com_Printf( "Sound disabled.\n" );
@@ -501,16 +497,22 @@ void S_Init( void )
 		Cmd_AddCommand( "s_stop", S_StopAllSounds );
 		Cmd_AddCommand( "s_info", S_SoundInfo );
 
+#ifndef IOQ3_PLATFORM_STM32
 		cv = Cvar_Get( "s_useOpenAL", "1", CVAR_ARCHIVE | CVAR_LATCH );
 		if( cv->integer ) {
 			//OpenAL
 			started = S_AL_Init( &si );
 			Cvar_Set( "s_backend", "OpenAL" );
 		}
+#endif
 
 		if( !started ) {
 			started = S_Base_Init( &si );
+#ifdef IOQ3_PLATFORM_STM32
+			Cvar_Set( "s_backend", "WM8994 / SAI1 DMA" );
+#else
 			Cvar_Set( "s_backend", "base" );
+#endif
 		}
 
 		if( started ) {
@@ -526,9 +528,6 @@ void S_Init( void )
 	}
 
 	Com_Printf( "--------------------------------\n");
-#else
-	Com_Printf( "Sound disabled on STM32.\n" );
-#endif
 }
 
 /*

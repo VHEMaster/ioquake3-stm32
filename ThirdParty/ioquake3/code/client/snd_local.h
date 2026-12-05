@@ -26,7 +26,12 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "../qcommon/qcommon.h"
 #include "snd_public.h"
 
-#define	PAINTBUFFER_SIZE		4096					// this is in samples
+#ifdef IOQ3_PLATFORM_STM32
+#include "board_audio_config.h"
+#define PAINTBUFFER_SIZE 1024
+#else
+#define PAINTBUFFER_SIZE 4096
+#endif
 
 #define SND_CHUNK_SIZE			1024					// samples
 #define SND_CHUNK_SIZE_FLOAT	(SND_CHUNK_SIZE/2)		// floats
@@ -169,6 +174,10 @@ qboolean SNDDMA_Init(void);
 
 // gets the current DMA position
 int		SNDDMA_GetDMAPos(void);
+#ifdef IOQ3_PLATFORM_STM32
+unsigned int SNDDMA_GetPlayedFrames(void);
+extern volatile uint32_t board_audio_underruns;
+#endif
 
 // shutdown the DMA xfer.
 void	SNDDMA_Shutdown(void);
@@ -200,8 +209,13 @@ extern	vec3_t	listener_right;
 extern	vec3_t	listener_up;
 extern	dma_t	dma;
 
-#define	MAX_RAW_SAMPLES	16384
+#ifdef IOQ3_PLATFORM_STM32
+#define MAX_RAW_SAMPLES BOARD_AUDIO_RAW_SAMPLES
+#define MAX_RAW_STREAMS 1
+#else
+#define MAX_RAW_SAMPLES 16384
 #define MAX_RAW_STREAMS (MAX_CLIENTS * 2 + 1)
+#endif
 extern	portable_samplepair_t s_rawsamples[MAX_RAW_STREAMS][MAX_RAW_SAMPLES];
 extern	int		s_rawend[MAX_RAW_STREAMS];
 
@@ -216,7 +230,7 @@ qboolean S_LoadSound( sfx_t *sfx );
 
 void		SND_free(sndBuffer *v);
 sndBuffer*	SND_malloc( void );
-void		SND_setup( void );
+qboolean	SND_setup( void );
 void		SND_shutdown(void);
 
 void S_PaintChannels(int endtime);
