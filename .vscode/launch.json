@@ -100,6 +100,19 @@
             "preLaunchTask": "Build STM32 debug"
         },
         {
+            "name": "STM32 CM7 Attach (ST-LINK)",
+            "type": "cortex-debug",
+            "request": "attach",
+            "servertype": "stlink",
+            "device": "STM32H747XI",
+            "interface": "swd",
+            "cwd": "${workspaceFolder}",
+            "executable": "${workspaceFolder}/build/stm32-debug/ioq3-CM7.elf",
+            "numberOfProcessors": 2,
+            "targetProcessor": 0,
+            "showDevDebugOutput": "raw"
+        },
+        {
             "name": "STM32 CM4 (ST-LINK)",
             "type": "cortex-debug",
             "request": "launch",

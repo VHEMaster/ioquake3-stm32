@@ -129,6 +129,8 @@ cmake --build --preset stm32-middleware
 
 Use VS Code **STM32 CM7 (ST-LINK)** or **STM32 CM4 (ST-LINK)** to debug a core. Cortex-Debug can locate CubeCLT or CubeIDE tools automatically; if not, set armToolchainPath, serverpath and stm32cubeprogrammer in the corresponding local launch configuration. Simultaneous dual-core debugging is not validated.
 
+To inspect firmware that is already running, flash the current build, let the board boot, then select **STM32 CM7 Attach (ST-LINK)**. This configuration uses the local CM7 ELF for symbols and attaches to the running target. The Debug Console shows raw GDB/MI traffic so a mismatch between the toolbar and target state can be diagnosed.
+
 To program both internal-flash images (or use the Flash both STM32 cores task):
 
 ```powershell
