@@ -193,6 +193,8 @@ The firmware shows the LCD console during initialization, starts a local server 
 
 Game memory uses the ioquake3 zone and hunk as well as the Newlib heap in SDRAM. The zone and Newlib both reuse freed allocations, while the hunk retains level data until it is cleared. The RoQ decoder allocates its frame buffers, codebooks and file workspace from the SDRAM heap when playback starts and frees them when the last cinematic closes.
 
+The STM32 game can decode compatible 8-bit YCbCr JPEG assets with the hardware JPEG decoder and use DMA2D to convert the resulting blocks to RGBA. Other JPEG variants, images above 512 × 512, images with partial MCU edges and hardware errors use libjpeg. Set `-DIOQ3_STM32_HARDWARE_JPEG=OFF` when configuring the game to use libjpeg for all JPEG assets. Screenshot encoding still uses libjpeg.
+
 ### Execute the game from QSPI
 
 The `stm32-game-qspi` preset places the engine and the three baseq3 modules in QSPI at `0x90000000`. The boot code, board drivers, and swGL stay in internal flash bank 1. Mutable game state and the heap use SDRAM, and the game reads the same microSD data.
