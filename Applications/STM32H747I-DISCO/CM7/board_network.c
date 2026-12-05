@@ -158,10 +158,11 @@ void HAL_ETH_RxAllocateCallback(uint8_t **buffer)
 void HAL_ETH_RxLinkCallback(void **start, void **end, uint8_t *buffer, uint16_t length)
 {
     rx_slot_t *slot = (rx_slot_t *)(buffer - offsetof(rx_slot_t, data));
-    rx_slot_t *tail = *end;
     slot->length = length;
     slot->next = NULL;
-    if (tail != NULL) {
+    /* HAL clears the start after returning a frame, but leaves the old tail. */
+    if (*start != NULL) {
+        rx_slot_t *tail = *end;
         tail->next = slot;
     } else {
         *start = slot;
