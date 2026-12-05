@@ -24,6 +24,8 @@ static const struct {
 
 #define BUTTON_COUNT (sizeof(buttons) / sizeof(buttons[0]))
 
+static volatile bool buttons_ready;
+
 static struct {
     uint32_t changed_at;
     bool raw_pressed;
@@ -36,11 +38,19 @@ int32_t board_buttons_init(void)
     if (status != BSP_ERROR_NONE) {
         return status;
     }
-    return BSP_JOY_Init(JOY1, JOY_MODE_GPIO, JOY_ALL);
+    status = BSP_JOY_Init(JOY1, JOY_MODE_GPIO, JOY_ALL);
+    if (status == BSP_ERROR_NONE) {
+        buttons_ready = true;
+    }
+    return status;
 }
 
-void board_buttons_poll(void)
+void board_buttons_tick(void)
 {
+    if (!buttons_ready) {
+        return;
+    }
+
     const uint32_t now = board_milliseconds();
 
     // Read each GPIO independently so diagonal presses and simultaneous keys are reported.
@@ -50,9 +60,9 @@ void board_buttons_poll(void)
             button_states[i].raw_pressed = pressed;
             button_states[i].changed_at = now;
         } else if (pressed != button_states[i].pressed &&
-                   now - button_states[i].changed_at >= BUTTON_DEBOUNCE_MS) {
+                   now - button_states[i].changed_at >= BUTTON_DEBOUNCE_MS &&
+                   Com_QueueEvent((int)now, SE_KEY, buttons[i].key, pressed, 0, NULL)) {
             button_states[i].pressed = pressed;
-            Com_QueueEvent((int)now, SE_KEY, buttons[i].key, pressed, 0, NULL);
         }
     }
 }

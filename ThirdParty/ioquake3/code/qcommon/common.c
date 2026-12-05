@@ -1962,8 +1962,23 @@ EVENT LOOP
 #define MASK_QUEUED_EVENTS ( MAX_QUEUED_EVENTS - 1 )
 
 static sysEvent_t  eventQueue[ MAX_QUEUED_EVENTS ];
-static int         eventHead = 0;
-static int         eventTail = 0;
+static unsigned int eventHead = 0;
+static unsigned int eventTail = 0;
+
+#ifdef IOQ3_PLATFORM_STM32
+// The SysTick producer and the event loop share the queue on CM7.
+static ID_INLINE unsigned int Com_LockEventQueue( void )
+{
+	unsigned int primask;
+	__asm__ volatile ( "mrs %0, primask\n\tcpsid i" : "=r" (primask) :: "memory" );
+	return primask;
+}
+
+static ID_INLINE void Com_UnlockEventQueue( unsigned int primask )
+{
+	__asm__ volatile ( "msr primask, %0" :: "r" (primask) : "memory" );
+}
+#endif
 
 /*
 ================
@@ -1971,12 +1986,20 @@ Com_QueueEvent
 
 A time of 0 will get the current time
 Ptr should either be null, or point to a block of data that can
-be freed by the game later.
+be freed by the game later. On STM32, IRQ events must have a NULL ptr.
+Returns qfalse if the STM32 queue has no slot for the event.
 ================
 */
-void Com_QueueEvent( int time, sysEventType_t type, int value, int value2, int ptrLength, void *ptr )
+qboolean Com_QueueEvent( int time, sysEventType_t type, int value, int value2, int ptrLength, void *ptr )
 {
 	sysEvent_t  *ev;
+#ifdef IOQ3_PLATFORM_STM32
+	if ( time == 0 )
+	{
+		time = Sys_Milliseconds();
+	}
+	unsigned int primask = Com_LockEventQueue();
+#endif
 
 	// combine mouse movement with previous mouse event
 	if ( type == SE_MOUSE && eventHead != eventTail )
@@ -1987,7 +2010,10 @@ void Com_QueueEvent( int time, sysEventType_t type, int value, int value2, int p
 		{
 			ev->evValue += value;
 			ev->evValue2 += value2;
-			return;
+#ifdef IOQ3_PLATFORM_STM32
+			Com_UnlockEventQueue( primask );
+#endif
+			return qtrue;
 		}
 	}
 
@@ -1995,6 +2021,14 @@ void Com_QueueEvent( int time, sysEventType_t type, int value, int value2, int p
 
 	if ( eventHead - eventTail >= MAX_QUEUED_EVENTS )
 	{
+#ifdef IOQ3_PLATFORM_STM32
+		Com_UnlockEventQueue( primask );
+		if ( ptr )
+		{
+			Z_Free( ptr );
+		}
+		return qfalse;
+#else
 		Com_Printf("Com_QueueEvent: overflow\n");
 		// we are discarding an event, but don't leak memory
 		if ( ev->evPtr )
@@ -2002,14 +2036,15 @@ void Com_QueueEvent( int time, sysEventType_t type, int value, int value2, int p
 			Z_Free( ev->evPtr );
 		}
 		eventTail++;
+#endif
 	}
 
-	eventHead++;
-
+#ifndef IOQ3_PLATFORM_STM32
 	if ( time == 0 )
 	{
 		time = Sys_Milliseconds();
 	}
+#endif
 
 	ev->evTime = time;
 	ev->evType = type;
@@ -2017,6 +2052,28 @@ void Com_QueueEvent( int time, sysEventType_t type, int value, int value2, int p
 	ev->evValue2 = value2;
 	ev->evPtrLength = ptrLength;
 	ev->evPtr = ptr;
+	eventHead++;
+#ifdef IOQ3_PLATFORM_STM32
+	Com_UnlockEventQueue( primask );
+#endif
+	return qtrue;
+}
+
+static qboolean Com_DequeueSystemEvent( sysEvent_t *ev )
+{
+#ifdef IOQ3_PLATFORM_STM32
+	unsigned int primask = Com_LockEventQueue();
+#endif
+	qboolean available = ( eventHead != eventTail );
+	if ( available )
+	{
+		*ev = eventQueue[ eventTail & MASK_QUEUED_EVENTS ];
+		eventTail++;
+	}
+#ifdef IOQ3_PLATFORM_STM32
+	Com_UnlockEventQueue( primask );
+#endif
+	return available;
 }
 
 /*
@@ -2031,10 +2088,9 @@ sysEvent_t Com_GetSystemEvent( void )
 	char        *s;
 
 	// return if we have data
-	if ( eventHead > eventTail )
+	if ( Com_DequeueSystemEvent( &ev ) )
 	{
-		eventTail++;
-		return eventQueue[ ( eventTail - 1 ) & MASK_QUEUED_EVENTS ];
+		return ev;
 	}
 
 	// check for console commands
@@ -2051,10 +2107,9 @@ sysEvent_t Com_GetSystemEvent( void )
 	}
 
 	// return if we have data
-	if ( eventHead > eventTail )
+	if ( Com_DequeueSystemEvent( &ev ) )
 	{
-		eventTail++;
-		return eventQueue[ ( eventTail - 1 ) & MASK_QUEUED_EVENTS ];
+		return ev;
 	}
 
 	// create an empty event to return

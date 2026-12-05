@@ -10,6 +10,8 @@
 #include "stm32h747i_discovery.h"
 
 #if defined(IOQ3_STM32_GAME)
+#include "board_buttons.h"
+
 void board_game_run(void);
 #elif defined(IOQ3_STM32_SWGL_DEMO)
 void board_swgl_demo(void);
@@ -22,6 +24,9 @@ volatile FRESULT board_storage_status = FR_NOT_READY;
 void SysTick_Handler(void)
 {
     HAL_IncTick();
+#ifdef IOQ3_STM32_GAME
+    board_buttons_tick();
+#endif
 }
 
 uint32_t board_milliseconds(void)

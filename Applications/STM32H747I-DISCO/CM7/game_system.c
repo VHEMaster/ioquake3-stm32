@@ -63,16 +63,16 @@ void board_game_run(void)
     install_path[0] = home_path[0] = board_storage_volume()[0];
 
     board_game_stage = BOARD_GAME_INITIALIZING;
+    puts("Starting ioquake3 on CM7...");
+    Com_Init(command);
+
     const int32_t input_status = board_buttons_init();
     if (input_status != 0) {
         Sys_Error("Could not initialize board buttons (status %ld).", (long)input_status);
     }
-    puts("Starting ioquake3 on CM7...");
-    Com_Init(command);
 
     board_game_stage = BOARD_GAME_LOADING;
     for (;;) {
-        board_buttons_poll();
         Com_Frame();
         const char *error = Cvar_VariableString("com_errorMessage");
         if (*error) {
