@@ -7,6 +7,9 @@
 #include "stm32h7xx_hal.h"
 #include "swgl_display.h"
 
+
+#include "stm32h747i_discovery.h"
+
 extern unsigned char __ioq3_data_start[], __ioq3_data_end[], __ioq3_data_load[];
 extern unsigned char __ioq3_bss_start[], __ioq3_bss_end[];
 extern unsigned char __ioq3_heap_start[], __ioq3_heap_end[];
@@ -38,8 +41,57 @@ static void game_halt(void)
     }
 }
 
+
+typedef struct {
+    GPIO_TypeDef *port;
+    uint16_t      pin;
+    GPIO_PinState active_state;
+    int           q3_key;
+    qboolean      was_pressed;
+} board_key_map_t;
+
+static board_key_map_t board_keys[] = {
+    // Joystick directions -> Arrow keys (Active-Low on STM32H747I-DISCO)
+    { GPIOK, GPIO_PIN_6, GPIO_PIN_RESET, K_UPARROW,    qfalse }, // JOY_UP
+    { GPIOK, GPIO_PIN_3, GPIO_PIN_RESET, K_DOWNARROW,  qfalse }, // JOY_DOWN
+    { GPIOK, GPIO_PIN_4, GPIO_PIN_RESET, K_LEFTARROW,  qfalse }, // JOY_LEFT
+    { GPIOK, GPIO_PIN_5, GPIO_PIN_RESET, K_RIGHTARROW, qfalse }, // JOY_RIGHT
+
+    // Joystick center button -> Enter
+    { GPIOK, GPIO_PIN_2, GPIO_PIN_RESET, K_ENTER,      qfalse }, // JOY_SEL
+
+    // Wake-up button (B2) -> Left Mouse Button (Active-High on PC13)
+    { GPIOC, GPIO_PIN_13, GPIO_PIN_SET,  K_MOUSE1,     qfalse }  // BUTTON_WAKEUP
+};
+
+#define NUM_BOARD_KEYS (sizeof(board_keys) / sizeof(board_keys[0]))
+
+void IN_BoardButtons_Init(void) {
+    // Initialize Wake-up button (PC13) in polling mode
+    BSP_PB_Init(BUTTON_WAKEUP, BUTTON_MODE_GPIO);
+
+    // Initialize all 5 joystick directions (Up, Down, Left, Right, Sel) in polling mode
+    BSP_JOY_Init(JOY1, JOY_MODE_GPIO, JOY_ALL);
+}
+
+void IN_PollBoardInputs(void) {
+    int now = Sys_Milliseconds();
+
+    for (unsigned int i = 0; i < NUM_BOARD_KEYS; i++) {
+        GPIO_PinState pin_state = HAL_GPIO_ReadPin(board_keys[i].port, board_keys[i].pin);
+        qboolean is_pressed = (pin_state == board_keys[i].active_state) ? qtrue : qfalse;
+
+        // Only queue an event when the button transitions state
+        if (is_pressed != board_keys[i].was_pressed) {
+            Com_QueueEvent(now, SE_KEY, board_keys[i].q3_key, is_pressed, 0, NULL);
+            board_keys[i].was_pressed = is_pressed;
+        }
+    }
+}
+
 void board_game_run(void)
 {
+  IN_BoardButtons_Init();
 #ifdef IOQ3_STM32_GAME_XIP
     extern const volatile uint32_t __ioq3_xip_magic;
     const uint32_t magic = __ioq3_xip_magic;
@@ -50,9 +102,9 @@ void board_game_run(void)
 #endif
     char command[] =
         "+set dedicated 0 +set sv_maxclients 1 +set bot_enable 0 "
-        "+set r_picmip 3 +set r_vertexLight 1 +set r_dynamiclight 0 +set r_primitives 2 "
-        "+set cg_drawGun 0 +set com_maxfps 30 +set com_introplayed 1 "
-        "+devmap pro-q3dm13";
+        "+set r_vertexLight 1 +set r_dynamiclight 0 +set r_picmip 3 +set r_primitives 2 "
+        "+set cg_drawGun 1 +set com_introplayed 1 "
+        "+map pro-q3dm13";
 
     memcpy(__ioq3_data_start, __ioq3_data_load,
            (uintptr_t)__ioq3_data_end - (uintptr_t)__ioq3_data_start);
@@ -66,6 +118,7 @@ void board_game_run(void)
 
     board_game_stage = BOARD_GAME_LOADING;
     for (;;) {
+      IN_PollBoardInputs();
         Com_Frame();
         const char *error = Cvar_VariableString("com_errorMessage");
         if (*error) {
