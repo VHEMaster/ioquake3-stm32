@@ -3,6 +3,7 @@
 #include "board_buttons.h"
 #include "board_platform.h"
 #include "client/keycodes.h"
+#include "qcommon/q_shared.h"
 #include "qcommon/qcommon.h"
 #include "stm32h747i_discovery.h"
 
