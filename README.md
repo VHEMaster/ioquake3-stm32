@@ -127,21 +127,7 @@ The vendor startup/system/linker files are from CubeH7 v1.13.1. The smoke firmwa
 cmake --build --preset stm32-middleware
 ```
 
-For CM7 debugging on Windows, install the [Microsoft C/C++ extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode.cpptools). Set these two user environment variables once, using the paths from your ST installation.
-
-- `IOQ3_STM32_GDB_SERVER` points to `ST-LINK_gdbserver.exe`.
-- `IOQ3_STM32_PROGRAMMER_BIN` points to the directory containing `STM32_Programmer_CLI.exe`.
-
-If both tools are already on PATH, PowerShell can obtain the paths and save them for future sessions.
-
-```powershell
-$gdbServer = (Get-Command ST-LINK_gdbserver.exe -CommandType Application -ErrorAction Stop).Source
-$programmer = (Get-Command STM32_Programmer_CLI.exe -CommandType Application -ErrorAction Stop).Source
-[Environment]::SetEnvironmentVariable('IOQ3_STM32_GDB_SERVER', $gdbServer, 'User')
-[Environment]::SetEnvironmentVariable('IOQ3_STM32_PROGRAMMER_BIN', (Split-Path -Parent $programmer), 'User')
-```
-
-Restart VS Code after setting the paths. In Run and Debug, select **STM32 CM7 (ST-LINK)** and press F5. VS Code builds `stm32-debug`, starts the local ST-LINK GDB Server, programs the CM7 ELF and runs to `main`. The Debug Console shows server startup output. Press F5 to continue and use Pause to halt CM7.
+For CM7 debugging on Windows, enable the [Microsoft C/C++ extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode.cpptools). In Run and Debug, select **STM32 CM7 (ST-LINK)** and press F5. VS Code builds `stm32-debug`, locates ST-LINK GDB Server and STM32CubeProgrammer on PATH or in a standard STM32Cube installation, programs the CM7 ELF and runs to `main`. The Debug Console shows the tool paths and server startup output. Press F5 to continue and use Pause to halt CM7.
 
 **STM32 CM4 (ST-LINK)** uses Cortex-Debug. If tool discovery fails for that profile, set `armToolchainPath`, `serverpath` and `stm32cubeprogrammer` in your local launch configuration.
 
