@@ -54,6 +54,9 @@ namespace SWGL {
         void drawTriangles();
 #ifdef SWGL_SYNC_DRAW
         Vector projectVertex(const Vertex &vertex);
+        void appendRasterTriangle(Vertex &first, Vertex &second, Vertex &third);
+        void appendRasterVertex(const Vertex &vertex);
+        std::vector<unsigned int> m_rasterIndices;
 #endif
 
     private:
@@ -77,6 +80,7 @@ namespace SWGL {
         struct ProjectedVertex {
             unsigned int index;
             Vector position;
+            unsigned int rasterIndex;
         };
         ProjectedVertex m_projectedVertices[32];
 #endif

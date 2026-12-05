@@ -13,8 +13,17 @@ namespace SWGL {
 
     public:
         bool clipTriangles(TriangleList &triangles);
+        static unsigned int frustumClipcode(const Vertex &v) {
 
-    private:
+            unsigned int clipCode = Clipcode::None;
+            if (v.posProj.x() < -v.posProj.w()) { clipCode |= Clipcode::Left; }
+            if (v.posProj.x() >  v.posProj.w()) { clipCode |= Clipcode::Right; }
+            if (v.posProj.y() < -v.posProj.w()) { clipCode |= Clipcode::Bottom; }
+            if (v.posProj.y() >  v.posProj.w()) { clipCode |= Clipcode::Top; }
+            if (v.posProj.z() < -v.posProj.w()) { clipCode |= Clipcode::Far; }
+            if (v.posProj.z() >  v.posProj.w()) { clipCode |= Clipcode::Near; }
+            return clipCode;
+        }
         void clipTriangle(Triangle &t, unsigned int clipcode, TriangleList &out);
 
     public:

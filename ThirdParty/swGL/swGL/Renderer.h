@@ -24,7 +24,11 @@ namespace SWGL {
         void init();
         void clearColorBuffer();
         void clearDepthBuffer();
-        void drawTriangles(TriangleList &triangles);
+        void drawTriangles(TriangleList &triangles
+#ifdef SWGL_SYNC_DRAW
+            , const VertexList *vertices = nullptr, const std::vector<unsigned int> *indices = nullptr
+#endif
+        );
         void finish();
         void swapBuffers();
         void shutdown();

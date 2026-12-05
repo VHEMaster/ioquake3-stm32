@@ -52,13 +52,7 @@ namespace SWGL {
 
             for (auto &v : t.v) {
 
-                unsigned int clipCode = Clipcode::None;
-                if (v.posProj.x() < -v.posProj.w()) { clipCode |= Clipcode::Left; }
-                if (v.posProj.x() >  v.posProj.w()) { clipCode |= Clipcode::Right; }
-                if (v.posProj.y() < -v.posProj.w()) { clipCode |= Clipcode::Bottom; }
-                if (v.posProj.y() >  v.posProj.w()) { clipCode |= Clipcode::Top; }
-                if (v.posProj.z() < -v.posProj.w()) { clipCode |= Clipcode::Far; }
-                if (v.posProj.z() >  v.posProj.w()) { clipCode |= Clipcode::Near; }
+                const auto clipCode = frustumClipcode(v);
 
                 clipOr |= clipCode;
                 clipAnd &= clipCode;

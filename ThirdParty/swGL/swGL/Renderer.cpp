@@ -75,7 +75,11 @@ namespace SWGL {
         }
     }
 
-    void Renderer::drawTriangles(TriangleList &triangles) {
+    void Renderer::drawTriangles(TriangleList &triangles
+#ifdef SWGL_SYNC_DRAW
+        , const VertexList *vertices, const std::vector<unsigned int> *indices
+#endif
+    ) {
 
         auto &context = *Context::getCurrentContext();
         auto &scissor = context.getScissor();
@@ -131,7 +135,7 @@ namespace SWGL {
 
 #ifdef SWGL_SYNC_DRAW
         static_assert(SWGL_NUM_DRAW_THREADS == 1U, "Synchronous drawing requires one draw buffer");
-        CommandDrawTriangle command(state, triangles);
+        CommandDrawTriangle command(state, triangles, vertices, indices);
         command.execute(m_drawThreads[0].get());
 #else
         // Figure out which triangle must be rendered by which thread

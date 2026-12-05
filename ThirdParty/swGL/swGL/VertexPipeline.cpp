@@ -299,6 +299,7 @@ namespace SWGL {
                         auto state = m_vertexState;
                         m_vertexDataArray.resetTransformCache();
 #ifdef SWGL_SYNC_DRAW
+                        const bool useIndexBuffer = !m_lighting.isEnabled() && !m_clipper.isAnyUserPlaneEnabled();
                         for (auto &projected : m_projectedVertices) {
 
                             projected.index = Vertex::NoSourceIndex;
@@ -311,6 +312,15 @@ namespace SWGL {
 #endif
                             return vertex;
                         };
+                        const auto submitTriangle = [&](Vertex &first, Vertex &second, Vertex &third) {
+#ifdef SWGL_SYNC_DRAW
+                            if (useIndexBuffer) {
+                                appendRasterTriangle(first, second, third);
+                                return;
+                            }
+#endif
+                            addTriangle(first, second, third);
+                        };
                         for (unsigned int i = 0; i < count / 3; ++i, triangleIndices += 3) {
 
                             const GLuint a = triangleIndices[0], b = triangleIndices[1], c = triangleIndices[2];
@@ -320,16 +330,26 @@ namespace SWGL {
                                 auto first = fetch(a);
                                 auto second = fetch(b);
                                 auto &third = fetch(c);
-                                addTriangle(first, second, third);
+                                submitTriangle(first, second, third);
                             }
                             else {
 
                                 auto &first = fetch(a);
                                 auto &second = fetch(b);
                                 auto &third = fetch(c);
-                                addTriangle(first, second, third);
+                                submitTriangle(first, second, third);
                             }
                         }
+#ifdef SWGL_SYNC_DRAW
+                        if (useIndexBuffer) {
+
+                            if (!m_rasterIndices.empty()) {
+                                Context::getCurrentContext()->getRenderer().drawTriangles(m_triangles, &m_vertices, &m_rasterIndices);
+                                m_rasterIndices.clear();
+                            }
+                            m_vertices.clear();
+                        }
+#endif
                     }
                     else {
                         m_vertexDataArray.fetchVertices(m_vertexState, m_vertices, 0U, count,
@@ -391,9 +411,64 @@ namespace SWGL {
 
             cached.index = index;
             cached.position = position;
+            cached.rasterIndex = Vertex::NoSourceIndex;
         }
         return position;
     }
+
+    void VertexPipeline::appendRasterTriangle(Vertex &first, Vertex &second, Vertex &third) {
+
+        if (!m_culling.isTriangleVisible(first, second, third)) {
+            return;
+        }
+
+        const auto a = Clipper::frustumClipcode(first);
+        const auto b = Clipper::frustumClipcode(second);
+        const auto c = Clipper::frustumClipcode(third);
+        const auto planes = a | b | c;
+        if (!planes) {
+            appendRasterVertex(first);
+            appendRasterVertex(second);
+            appendRasterVertex(third);
+        }
+        else if (!(a & b & c)) {
+            Triangle triangle(first, second, third);
+            m_clipper.clipTriangle(triangle, planes, m_triangles);
+            for (const auto &clipped : m_triangles) {
+                for (const auto &vertex : clipped.v) {
+                    appendRasterVertex(vertex);
+                }
+            }
+            m_triangles.clear();
+        }
+    }
+
+    void VertexPipeline::appendRasterVertex(const Vertex &vertex) {
+
+        const auto index = vertex.sourceIndex;
+        auto &cached = m_projectedVertices[index & 31u];
+        if (index != Vertex::NoSourceIndex && cached.index == index &&
+            cached.rasterIndex != Vertex::NoSourceIndex) {
+
+            m_rasterIndices.push_back(cached.rasterIndex);
+            return;
+        }
+
+        const auto rasterIndex = static_cast<unsigned int>(m_vertices.size());
+        m_rasterIndices.push_back(rasterIndex);
+        auto &raster = m_vertices.emplace_back(vertex);
+        raster.posObj = projectVertex(vertex);
+        const auto rhw = raster.posObj.w();
+        raster.colorPrimary *= rhw;
+        raster.colorSecondary *= rhw;
+        for (auto &texCoord : raster.texCoord) {
+            texCoord *= rhw;
+        }
+        if (index != Vertex::NoSourceIndex) {
+            cached.rasterIndex = rasterIndex;
+        }
+    }
+
 #endif
 
     void VertexPipeline::drawTriangles() {

@@ -312,15 +312,20 @@ namespace SWGL {
         const bool loadColor = blend || colorMask != UINT32_MAX;
 
 #ifdef SWGL_SYNC_DRAW
-        for (const auto &t : m_triangles) {
+        const size_t triangleCount = m_vertexIndices ? m_vertexIndices->size() / 3 : m_triangles.size();
+        for (size_t i = 0; i < triangleCount; ++i) {
+
+            const auto &v1 = m_vertexIndices ? (*m_vertices)[(*m_vertexIndices)[3 * i]] : m_triangles[i].v[0];
+            const auto &v2 = m_vertexIndices ? (*m_vertices)[(*m_vertexIndices)[3 * i + 1]] : m_triangles[i].v[1];
+            const auto &v3 = m_vertexIndices ? (*m_vertices)[(*m_vertexIndices)[3 * i + 2]] : m_triangles[i].v[2];
 #else
         for (const auto index : m_indices) {
 
             const auto &t = m_state->triangles[index];
-#endif
             const auto &v1 = t.v[0];
             const auto &v2 = t.v[1];
             const auto &v3 = t.v[2];
+#endif
             const float dx21 = v2.posObj.x() - v1.posObj.x(), dy21 = v2.posObj.y() - v1.posObj.y();
             const float dx31 = v3.posObj.x() - v1.posObj.x(), dy31 = v3.posObj.y() - v1.posObj.y();
             const float area = dx21 * dy31 - dy21 * dx31;

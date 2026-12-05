@@ -42,10 +42,13 @@ namespace SWGL {
 
     public:
 #ifdef SWGL_SYNC_DRAW
-        CommandDrawTriangle(TriangleDrawCallState &state, TriangleList &triangles)
+        CommandDrawTriangle(TriangleDrawCallState &state, const TriangleList &triangles,
+            const VertexList *vertices, const std::vector<unsigned int> *indices)
 
             : m_state(&state),
-              m_triangles(triangles) {
+              m_triangles(triangles),
+              m_vertices(vertices),
+              m_vertexIndices(indices) {
 
         }
 #else
@@ -69,7 +72,9 @@ namespace SWGL {
     private:
 #ifdef SWGL_SYNC_DRAW
         TriangleDrawCallState *m_state;
-        TriangleList &m_triangles;
+        const TriangleList &m_triangles;
+        const VertexList *m_vertices;
+        const std::vector<unsigned int> *m_vertexIndices;
 #else
         TriangleDrawCallStatePtr m_state;
         std::vector<int> m_indices;
