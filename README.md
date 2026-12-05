@@ -115,6 +115,21 @@ Use [STM32CubeIDE 2.0 or later](https://www.st.com/en/development-tools/stm32cub
 
 For a CM4 session, use `build/stm32-debug/ioq3-CM4.elf` and access port **AP3**. See [AN5286](https://www.st.com/resource/en/application_note/an5286-stm32h7x5x7-dualcore-microcontroller-debugging-stmicroelectronics.pdf) for the order and reset settings for debugging both cores together.
 
+### Index sources for a single core in STM32CubeIDE
+
+The `stm32-debug` preset compiles shared sources such as `board_smoke.c` twice. Each compilation uses the definitions for its own core. The CubeIDE indexer uses a single set of settings per source file in a given configuration.
+
+Use the corresponding preset under **Project Properties → C/C++ Build → CMake Settings** and build the project to generate the matching database.
+
+| Core | CMake preset | Compilation database |
+| --- | --- | --- |
+| CM7 | `stm32-cm7-debug` | `build/stm32-cm7-debug/compile_commands.json` |
+| CM4 | `stm32-cm4-debug` | `build/stm32-cm4-debug/compile_commands.json` |
+
+Under **C/C++ General → Preprocessor Include Paths, Macros etc. → Providers**, enable **CDT GCC Build Output Parser** and **Compilation Database Parser**. Select **CDT GCC Build Output Parser** as the build parser for **Compilation Database Parser** and point it at the database for that core. Apply the changes and use **Index → Rebuild** on the project.
+
+If you debug from a single-core preset, select the ELF in the same build directory. For a build or flash of both cores, use `stm32-debug`.
+
 ### Command-line build and flash
 
 Install [STM32CubeCLT](https://www.st.com/en/development-tools/stm32cubeclt.html) or Arm GNU Toolchain (arm-none-eabi-gcc/g++/gdb/objcopy/size) plus the ST-LINK GDB server and [STM32CubeProgrammer](https://www.st.com/en/development-tools/stm32cubeprog.html). Install the ST-LINK USB driver if needed. Add the toolchain bin and STM32CubeProgrammer bin directories to PATH for command-line use. Use Arm GNU Toolchain 13.x or a supported newer release, including newlib/nano and nosys specs.

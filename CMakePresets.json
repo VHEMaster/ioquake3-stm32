@@ -67,6 +67,22 @@
             }
         },
         {
+            "name": "stm32-cm7-debug",
+            "displayName": "STM32H747I-DISCO CM7 Debug",
+            "inherits": "stm32-debug",
+            "cacheVariables": {
+                "IOQ3_CORE": "CM7"
+            }
+        },
+        {
+            "name": "stm32-cm4-debug",
+            "displayName": "STM32H747I-DISCO CM4 Debug",
+            "inherits": "stm32-debug",
+            "cacheVariables": {
+                "IOQ3_CORE": "CM4"
+            }
+        },
+        {
             "name": "stm32-release",
             "displayName": "STM32H747I-DISCO Release",
             "inherits": "stm32",
@@ -91,6 +107,14 @@
         {
             "name": "stm32-debug",
             "configurePreset": "stm32-debug"
+        },
+        {
+            "name": "stm32-cm7-debug",
+            "configurePreset": "stm32-cm7-debug"
+        },
+        {
+            "name": "stm32-cm4-debug",
+            "configurePreset": "stm32-cm4-debug"
         },
         {
             "name": "stm32-release",
