@@ -235,4 +235,8 @@
 #define vectoangles                        IOQ3_MODULE_SYMBOL(vectoangles)
 #define vmMain                             IOQ3_MODULE_SYMBOL(vmMain)
 
+#ifdef _WIN32
+#define Q_vsnprintf                        IOQ3_MODULE_SYMBOL(Q_vsnprintf)
+#endif
+
 #endif
