@@ -1,12 +1,13 @@
 ﻿#pragma once
 
-#include <Windows.h>
 #include <vector>
 #include <memory>
 #include "Triangle.h"
 #include "DrawSurface.h"
 #include "DrawThread.h"
+#ifndef SWGL_HEADLESS
 #include "CountDownLatch.h"
+#endif
 
 namespace SWGL {
 
@@ -33,10 +34,13 @@ namespace SWGL {
 
     private:
         void synchronize();
+#ifndef SWGL_HEADLESS
         CountDownLatch m_latch;
+#endif
 
     private:
         std::vector<DrawThreadPtr> m_drawThreads;
         DrawSurface m_drawSurface;
     };
 }
+

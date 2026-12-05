@@ -11,7 +11,7 @@ namespace SWGL {
 
 
 
-    Context::Context(ContextID id, HDC hdc)
+    Context::Context(ContextID id, NativeSurface surface)
     
         : m_id(id),
           m_isCurrent(false),
@@ -19,7 +19,7 @@ namespace SWGL {
 
         // Initialize drawing surface with the given device context
         auto &drawSurface = m_renderer.getDrawSurface();
-        drawSurface.setHDC(hdc);
+        drawSurface.setSurface(surface);
 
         // Initialize the dimenions of the viewport and scissor rect to the dimensions
         // of the device context
@@ -128,6 +128,7 @@ namespace SWGL {
             addProcedure("glLockArraysEXT", ADDRESS_OF(glDrv_glLockArrays));
             addProcedure("glUnlockArraysEXT", ADDRESS_OF(glDrv_glUnlockArrays));
         }
+#ifndef SWGL_HEADLESS
         addExtension("WGL_3DFX_gamma_control"); {
 
             addProcedure("wglGetDeviceGammaRamp3DFX", ADDRESS_OF(glDrv_wglGetDeviceGammaRamp));
@@ -137,6 +138,7 @@ namespace SWGL {
 
             addProcedure("wglGetExtensionsStringARB", ADDRESS_OF(glDrv_wglGetExtensionsString));
         }
+#endif
     }
 
 
@@ -189,7 +191,7 @@ namespace SWGL {
 
 
 
-    ContextID Context::createContext(HDC hdc) {
+    ContextID Context::createContext(NativeSurface surface) {
 
         static SWGL::ContextID id(1U);
 
@@ -197,7 +199,7 @@ namespace SWGL {
         
             id++;
         }
-        m_contextMap[id] = std::make_shared<SWGL::Context>(id, hdc);
+        m_contextMap[id] = std::make_shared<SWGL::Context>(id, surface);
 
         return id++;
     }
@@ -230,7 +232,7 @@ namespace SWGL {
         return false;
     }
 
-    void Context::setCurrentContext(ContextPtr context, HDC hdc) {
+    void Context::setCurrentContext(ContextPtr context, NativeSurface surface) {
 
         if (m_currentContext != nullptr &&
             m_currentContext != context) {
@@ -245,7 +247,7 @@ namespace SWGL {
                 m_currentContext = context;
             }
 
-            m_currentContext->getRenderer().getDrawSurface().setHDC(hdc);
+            m_currentContext->getRenderer().getDrawSurface().setSurface(surface);
         }
         else {
 
@@ -258,3 +260,4 @@ namespace SWGL {
         return m_currentContext;
     }
 }
+

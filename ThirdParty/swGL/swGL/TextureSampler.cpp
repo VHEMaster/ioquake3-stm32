@@ -307,13 +307,16 @@ namespace SWGL {
 
         // TODO: SIMDify this
         TextureMipMap *mip[4];
-        QFloat u, v;
+        float s[4], t[4], rCoords[4], u[4], v[4];
+        _mm_storeu_ps(s, texCoords.s);
+        _mm_storeu_ps(t, texCoords.t);
+        _mm_storeu_ps(rCoords, texCoords.r);
 
         for (int i = 0; i < 4; i++) {
 
-            float rx = texCoords.s.m128_f32[i]; if (rx == 0.0f) rx = 0.00001f;
-            float ry = texCoords.t.m128_f32[i]; if (ry == 0.0f) ry = 0.00001f;
-            float rz = texCoords.r.m128_f32[i]; if (rz == 0.0f) rz = 0.00001f;
+            float rx = s[i]; if (rx == 0.0f) rx = 0.00001f;
+            float ry = t[i]; if (ry == 0.0f) ry = 0.00001f;
+            float rz = rCoords[i]; if (rz == 0.0f) rz = 0.00001f;
 
             float arx = std::abs(rx);
             float ary = std::abs(ry);
@@ -354,8 +357,8 @@ namespace SWGL {
                 }
             }
 
-            u.m128_f32[i] = 0.5f + (sc * ma);
-            v.m128_f32[i] = 0.5f + (tc * ma);
+            u[i] = 0.5f + (sc * ma);
+            v[i] = 0.5f + (tc * ma);
         }
 
         // TODO: The type of filter should also be selectable!!! This here is a linear filter:
@@ -365,8 +368,8 @@ namespace SWGL {
         QInt wrapDim = _mm_sub_epi32(dim, _mm_set1_epi32(1));
 
         // Scale u and v according to the textures dimensions
-        QFloat scaledU = _mm_sub_ps(_mm_mul_ps(u, _mm_cvtepi32_ps(dim)), _mm_set1_ps(0.5f));
-        QFloat scaledV = _mm_sub_ps(_mm_mul_ps(v, _mm_cvtepi32_ps(dim)), _mm_set1_ps(0.5f));
+        QFloat scaledU = _mm_sub_ps(_mm_mul_ps(_mm_loadu_ps(u), _mm_cvtepi32_ps(dim)), _mm_set1_ps(0.5f));
+        QFloat scaledV = _mm_sub_ps(_mm_mul_ps(_mm_loadu_ps(v), _mm_cvtepi32_ps(dim)), _mm_set1_ps(0.5f));
         QFloat flooredU = SIMD::floor(scaledU);
         QFloat flooredV = SIMD::floor(scaledV);
 
@@ -462,3 +465,4 @@ namespace SWGL {
         colorOut.b = _mm_mul_ps(b, normalize);
     }
 }
+

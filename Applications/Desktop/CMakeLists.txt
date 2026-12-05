@@ -1,6 +1,8 @@
 # Keep the upstream project isolated: its build uses CMAKE_SOURCE_DIR.
 include(ExternalProject)
 option(IOQ3_DESKTOP_STATIC_BASEQ3 "Build the desktop engine with static baseq3 modules" OFF)
+option(IOQ3_DESKTOP_DYNAMIC_RENDERER "Load desktop GL1 as a renderer module" OFF)
+option(IOQ3_RENDERER_SWGL "Use the software GL1 backend on desktop" OFF)
 if(IOQ3_DESKTOP_STATIC_BASEQ3)
     set(build_game_libraries OFF)
 else()
@@ -14,6 +16,7 @@ ExternalProject_Add(ioq3-desktop
     CMAKE_ARGS
         "-DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}"
         "-DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}"
+        "-DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}"
         "-DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}"
         -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
         -DBUILD_CLIENT=ON
@@ -25,7 +28,9 @@ ExternalProject_Add(ioq3-desktop
         -DBUILD_TESTING=${BUILD_TESTING}
         -DBUILD_GAME_QVMS=OFF
         -DIOQ3_LOOSE_FILES=ON
-        -DUSE_RENDERER_DLOPEN=OFF
+        "-DUSE_RENDERER_DLOPEN=${IOQ3_DESKTOP_DYNAMIC_RENDERER}"
+        "-DIOQ3_RENDERER_SWGL=${IOQ3_RENDERER_SWGL}"
+        "-DSWGL_SIMD=${SWGL_SIMD}"
         -DUSE_HTTP=OFF
         -DUSE_OPENAL=OFF
         -DUSE_CODEC_VORBIS=OFF
@@ -41,3 +46,4 @@ if(IOQ3_DESKTOP_STATIC_BASEQ3 AND BUILD_TESTING)
         COMMAND "${CMAKE_CTEST_COMMAND}" --test-dir "${IOQ3_DESKTOP_BINARY_DIR}"
             --output-on-failure --no-tests=error -R "^static-baseq3-smoke$")
 endif()
+

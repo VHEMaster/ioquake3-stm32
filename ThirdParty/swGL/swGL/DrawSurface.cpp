@@ -1,5 +1,6 @@
 ﻿#include <memory>
 #include <algorithm>
+#include <cstring>
 #include "Defines.h"
 #include "DrawSurface.h"
 
@@ -35,22 +36,28 @@ namespace SWGL {
 
 
 
-    void DrawSurface::setHDC(HDC hdc) {
-
-        m_hdc = hdc;
-        m_hWnd = WindowFromDC(hdc);
-
+    void DrawSurface::setSurface(NativeSurface surface) {
+#ifdef SWGL_HEADLESS
+        resize(surface->width, surface->height);
+#else
+        m_hdc = surface;
+        m_hWnd = WindowFromDC(surface);
         updateDimensions();
+#endif
     }
 
+#ifndef SWGL_HEADLESS
     void DrawSurface::updateDimensions() {
 
         // Try to figure out the actual window size
         RECT r;
         GetClientRect(m_hWnd, &r);
 
-        int width = static_cast<int>(r.right - r.left);
-        int height = static_cast<int>(r.bottom - r.top);
+        resize(static_cast<int>(r.right - r.left), static_cast<int>(r.bottom - r.top));
+    }
+#endif
+
+    void DrawSurface::resize(int width, int height) {
 
         // Resize the drawing surface if needed
         if (width != m_width || height != m_height) {
@@ -69,8 +76,11 @@ namespace SWGL {
             while (((height / m_numBuffersInY) & 1) != 0) { height += 2; }
 
             // Init storage in which the unswizzled color buffer gets written into
+            m_storageWidth = width;
+            m_storageHeight = height;
             m_unswizzledColor.resize(width * height);
 
+#ifndef SWGL_HEADLESS
             // Setup bitmap info structure which is needed for SetDIBitsToDevice()
             memset(&m_bmi, 0, sizeof(BITMAPINFO));
             m_bmi.bmiHeader.biSize = sizeof(BITMAPINFO);
@@ -79,6 +89,7 @@ namespace SWGL {
             m_bmi.bmiHeader.biPlanes = 1;
             m_bmi.bmiHeader.biBitCount = 32;
             m_bmi.bmiHeader.biCompression = BI_RGB;
+#endif
 
             // Initialize the buffer for each drawing thread
             m_bufferWidth = width / m_numBuffersInX;
@@ -108,8 +119,7 @@ namespace SWGL {
     void DrawSurface::swap() {
 
         // Unswizzle color buffer
-        auto width = m_bmi.bmiHeader.biWidth;
-        auto height = m_bmi.bmiHeader.biHeight;
+        auto width = m_storageWidth;
         auto dst = m_unswizzledColor.data();
 
         for (auto &buffer : m_buffer) {
@@ -125,6 +135,8 @@ namespace SWGL {
         );
 #endif
 
+#ifndef SWGL_HEADLESS
+        auto height = m_storageHeight;
         // Blit pixels to device
         SetDIBitsToDevice(
 
@@ -140,5 +152,7 @@ namespace SWGL {
 
         // Update hdc dimensions
         updateDimensions();
+#endif
     }
 }
+

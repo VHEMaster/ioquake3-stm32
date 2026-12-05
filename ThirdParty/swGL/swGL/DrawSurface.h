@@ -1,6 +1,9 @@
 ﻿#pragma once
 
+#ifndef SWGL_HEADLESS
 #include <Windows.h>
+#endif
+#include "Defines.h"
 #include <array>
 #include "DrawBuffer.h"
 #if !SWGL_USE_HARDWARE_GAMMA
@@ -8,6 +11,13 @@
 #endif
 
 namespace SWGL {
+
+#ifdef SWGL_HEADLESS
+    struct SurfaceSize { int width, height; };
+    using NativeSurface = const SurfaceSize *;
+#else
+    using NativeSurface = HDC;
+#endif
 
     //
     // A drawing surface, composed of several DrawBuffer's
@@ -19,8 +29,13 @@ namespace SWGL {
         ~DrawSurface() = default;
 
     public:
-        void setHDC(HDC hdc);
+        void setSurface(NativeSurface surface);
+#ifdef SWGL_HEADLESS
+        const unsigned int *getPixels() const { return m_unswizzledColor.data(); }
+        int getPixelStride() const { return m_storageWidth; }
+#else
         HDC getHDC() { return m_hdc; }
+#endif
         int getWidth() const { return m_width; }
         int getHeight() const { return m_height; }
 
@@ -34,8 +49,11 @@ namespace SWGL {
     public:
         void swap();
 
-	private:
-		void updateDimensions();
+    private:
+        void resize(int width, int height);
+#ifndef SWGL_HEADLESS
+        void updateDimensions();
+#endif
 
     #if !SWGL_USE_HARDWARE_GAMMA
     public:
@@ -49,9 +67,13 @@ namespace SWGL {
     #endif
 
     private:
-		HWND m_hWnd;
+#ifndef SWGL_HEADLESS
+        HWND m_hWnd;
         HDC m_hdc;
         BITMAPINFO m_bmi;
+#endif
+        int m_storageWidth = 0;
+        int m_storageHeight = 0;
         int m_width;
         int m_height;
 
@@ -66,3 +88,4 @@ namespace SWGL {
         std::array<DrawBufferPtr, SWGL_NUM_DRAW_THREADS> m_buffer;
     };
 }
+

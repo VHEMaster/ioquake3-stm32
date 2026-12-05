@@ -1,7 +1,11 @@
 ﻿#pragma once
 
-#include <intrin.h>
 #include "Defines.h"
+#if defined(SWGL_SCALAR)
+#include "ScalarSIMD.h"
+#else
+#include <smmintrin.h>
+#endif
 
 #define _mm_setallones_si128() \
     _mm_cmpeq_epi32(_mm_setzero_si128(), _mm_setzero_si128())
@@ -168,3 +172,4 @@ namespace SWGL {
         }
     }
 }
+

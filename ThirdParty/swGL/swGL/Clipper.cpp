@@ -1,6 +1,8 @@
 ﻿#include <cstddef>
 #include <vector>
+#if defined(_MSC_VER)
 #include <intrin.h>
+#endif
 #include "Vertex.h"
 #include "Triangle.h"
 #include "Clipper.h"
@@ -106,8 +108,13 @@ namespace SWGL {
         std::vector<Vertex> vInList{t.v[0], t.v[1], t.v[2]};
         std::vector<Vertex> vOutList;
 
-        unsigned long planeIdx;
-        while (_BitScanForward(&planeIdx, clipcode)) {
+        while (clipcode != 0U) {
+#if defined(_MSC_VER)
+            unsigned long planeIdx;
+            _BitScanForward(&planeIdx, clipcode);
+#else
+            const unsigned int planeIdx = __builtin_ctz(clipcode);
+#endif
 
             clipcode ^= 1U << planeIdx;
 
@@ -225,3 +232,4 @@ namespace SWGL {
         return m_userPlaneEnableMask != 0U;
     }
 }
+

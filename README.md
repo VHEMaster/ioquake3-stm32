@@ -103,6 +103,19 @@ Pop-Location
 
 The asset-free test checks dispatcher selection, packed syscalls, nested calls and separate mutable parser state. Playing a map requires the baseq3 assets.
 
+### Desktop renderer builds
+
+Use one preset for both generation and build. The executable and any renderer module are in the corresponding preset's `build/<preset>/desktop` output.
+
+| Preset | Graphics | Game modules and renderer |
+| --- | --- | --- |
+| `host-debug` | System OpenGL GL1 | Dynamic |
+| `host-static-debug` | System OpenGL GL1 | Static baseq3 |
+| `host-swgl-debug` | swGL through SDL | Dynamic |
+| `host-static-swgl-debug` | swGL through SDL | Static baseq3 |
+
+The portable swGL library uses SSE4.1 on x86 by default and scalar operations on ARM. Use `-DSWGL_SIMD=scalar` when configuring a desktop preset to exercise the ARM-compatible code path. On Windows the standalone WGL reference is still available via the `host-swgl` build preset.
+
 ## 4. STM32H747I-DISCO tools
 
 ### Build and debug in STM32CubeIDE
@@ -114,6 +127,10 @@ Use [STM32CubeIDE 2.0 or later](https://www.st.com/en/development-tools/stm32cub
 3. Open **Debug Configurations → STM32 C/C++ Application** and create a configuration for the imported project. In **Main**, select `build/stm32-debug/ioq3-CM7.elf` from the repository. In **Debugger**, select **ST-LINK (ST-LINK GDB server)** and **SWD**, with access port **AP0** if the port is set manually. Leave image download enabled and set the startup breakpoint to `main`. Click **Debug**.
 
 For a CM4 session, use `build/stm32-debug/ioq3-CM4.elf` and access port **AP3**. See [AN5286](https://www.st.com/resource/en/application_note/an5286-stm32h7x5x7-dualcore-microcontroller-debugging-stmicroelectronics.pdf) for the order and reset settings for debugging both cores together.
+
+### swGL triangle on CM7
+
+In CubeIDE, select **STM32H747I-DISCO swGL Triangle** (`stm32-swgl-demo`), build, and debug `build/stm32-swgl-demo/ioq3-CM7.elf`. This preset runs the regular board startup and console, then draws a rotating triangle moving left and right. It uses the same swGL rasterizer as desktop, compiled with scalar four-lane operations. A 400 × 240 frame is presented to the 800 × 480 RGB565 LCD. The demo requires no game data. The ARM toolchain needs its target C++ runtime, including the newlib-nano variant.
 
 ### Index sources for a single core in STM32CubeIDE
 
@@ -209,3 +226,4 @@ The SDRAM smoke check writes two patterns to the start, end and power-of-two wor
 See [architecture](Documentation/Architecture.md), [asset layout](Documentation/Assets.md) and [middleware](Documentation/Middleware.md). Build and hardware status must be established by actual build logs and board tests; configuration files alone are not evidence of a working firmware.
 
 Upstream license and copyright files are retained. Original commercial game assets are not part of the open-source engine license.
+

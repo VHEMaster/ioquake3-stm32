@@ -39,7 +39,8 @@
             "displayName": "Desktop Debug",
             "inherits": "host",
             "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "Debug"
+                "CMAKE_BUILD_TYPE": "Debug",
+                "IOQ3_DESKTOP_DYNAMIC_RENDERER": "ON"
             }
         },
         {
@@ -47,7 +48,24 @@
             "displayName": "Desktop static baseq3 Debug",
             "inherits": "host-debug",
             "cacheVariables": {
-                "IOQ3_DESKTOP_STATIC_BASEQ3": "ON"
+                "IOQ3_DESKTOP_STATIC_BASEQ3": "ON",
+                "IOQ3_DESKTOP_DYNAMIC_RENDERER": "OFF"
+            }
+        },
+        {
+            "name": "host-swgl-debug",
+            "displayName": "Desktop swGL Dynamic Debug",
+            "inherits": "host-debug",
+            "cacheVariables": {
+                "IOQ3_RENDERER_SWGL": "ON"
+            }
+        },
+        {
+            "name": "host-static-swgl-debug",
+            "displayName": "Desktop swGL Static Debug",
+            "inherits": "host-static-debug",
+            "cacheVariables": {
+                "IOQ3_RENDERER_SWGL": "ON"
             }
         },
         {
@@ -84,6 +102,14 @@
             }
         },
         {
+            "name": "stm32-swgl-demo",
+            "displayName": "STM32H747I-DISCO swGL Triangle",
+            "inherits": "stm32-cm7-debug",
+            "cacheVariables": {
+                "IOQ3_STM32_SWGL_DEMO": "ON"
+            }
+        },
+        {
             "name": "stm32-cm4-debug",
             "displayName": "STM32H747I-DISCO CM4 Debug",
             "inherits": "stm32-debug",
@@ -110,6 +136,14 @@
             "configurePreset": "host-static-debug"
         },
         {
+            "name": "host-swgl-debug",
+            "configurePreset": "host-swgl-debug"
+        },
+        {
+            "name": "host-static-swgl-debug",
+            "configurePreset": "host-static-swgl-debug"
+        },
+        {
             "name": "host-release",
             "configurePreset": "host-release"
         },
@@ -126,6 +160,10 @@
             "configurePreset": "stm32-cm7-debug"
         },
         {
+            "name": "stm32-swgl-demo",
+            "configurePreset": "stm32-swgl-demo"
+        },
+        {
             "name": "stm32-cm4-debug",
             "configurePreset": "stm32-cm4-debug"
         },
@@ -138,6 +176,13 @@
             "configurePreset": "host-debug",
             "targets": [
                 "game-modules"
+            ]
+        },
+        {
+            "name": "host-swgl-portable",
+            "configurePreset": "host-debug",
+            "targets": [
+                "swgl-portable"
             ]
         },
         {

@@ -1,7 +1,11 @@
 ﻿#pragma once
 
 #define SWGLAPI extern "C"
+#if defined(_WIN32)
 #define STDCALL __stdcall
+#else
+#define STDCALL
+#endif
 #define ADDRESS_OF(X) reinterpret_cast<const void *>(&X)
 
 #ifdef __MINGW32__
@@ -9,9 +13,12 @@
 #define PACKED(decl) decl __attribute__((__packed__))
 #define _aligned_malloc __mingw_aligned_malloc
 #define _aligned_free __mingw_aligned_free
-#else
+#elif defined(_MSC_VER)
 #define INLINED __forceinline
 #define PACKED(decl) __pragma(pack(push, 1)) decl __pragma(pack(pop))
+#else
+#define INLINED __attribute__((always_inline)) inline
+#define PACKED(decl) decl __attribute__((__packed__))
 #endif
 
 // Enables avx2 instructions to gather texture samples (if avx2 is available).
@@ -45,7 +52,11 @@ static constexpr unsigned int SWGL_MAX_CLIP_PLANES = 6U;
 static constexpr unsigned int SWGL_MAX_LIGHTS = 8U;
 
 // Number of drawing threads
+#ifdef SWGL_HEADLESS
+static constexpr unsigned int SWGL_NUM_DRAW_THREADS = 1U;
+#else
 static constexpr unsigned int SWGL_NUM_DRAW_THREADS = 16U;
+#endif
 
 // Maximum number of commands in the command queue of a drawing thread
 static constexpr unsigned int SWGL_COMMAND_QUEUE_SIZE = 64U;
@@ -63,3 +74,4 @@ static_assert(SWGL_MAX_MATRIXSTACK_DEPTH >= 32U, "The matrix stack depth has to 
 static_assert(SWGL_MAX_TEXTURE_UNITS >= 2U, "The number of texture units has to be at least 2");
 static_assert(SWGL_MAX_LIGHTS >= 8U, "The number of lights has to be at least 8");
 static_assert(SWGL_MAX_CLIP_PLANES >= 6U, "The number of user defined clipping planes has to be at least 6");
+

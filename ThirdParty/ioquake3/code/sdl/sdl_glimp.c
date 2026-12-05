@@ -35,6 +35,10 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "../sys/sys_local.h"
 #include "sdl_icon.h"
 
+#ifdef IOQ3_RENDERER_SWGL
+#include "sdl_swgl.h"
+#endif
+
 typedef enum
 {
 	RSERR_OK,
@@ -89,6 +93,13 @@ GLimp_Shutdown
 void GLimp_Shutdown( void )
 {
 	ri.IN_Shutdown();
+
+#ifdef IOQ3_RENDERER_SWGL
+	SDL_GL_DeleteContext(SDL_glContext);
+	SDL_glContext = NULL;
+	SDL_DestroyWindow(SDL_window);
+	SDL_window = NULL;
+#endif
 
 	SDL_QuitSubSystem( SDL_INIT_VIDEO );
 }
@@ -406,7 +417,10 @@ static int GLimp_SetMode(int mode, qboolean fullscreen, qboolean noborder, qbool
 	int samples;
 	int i = 0;
 	SDL_Surface *icon = NULL;
-	Uint32 flags = SDL_WINDOW_HIDDEN | SDL_WINDOW_OPENGL;
+	Uint32 flags = SDL_WINDOW_HIDDEN;
+#ifndef IOQ3_RENDERER_SWGL
+	flags |= SDL_WINDOW_OPENGL;
+#endif
 	SDL_DisplayMode desktopMode;
 	int display = 0;
 	int x = SDL_WINDOWPOS_UNDEFINED, y = SDL_WINDOWPOS_UNDEFINED;
@@ -1223,3 +1237,4 @@ void GLimp_EndFrame( void )
 		r_fullscreen->modified = qfalse;
 	}
 }
+

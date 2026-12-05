@@ -6,8 +6,10 @@
 #include "CommandClearColor.h"
 #include "CommandClearDepth.h"
 #include "CommandDrawTriangle.h"
+#ifndef SWGL_HEADLESS
 #include "CommandPoisonPill.h"
 #include "CommandSynchronize.h"
+#endif
 #include "Renderer.h"
 
 namespace SWGL {
@@ -212,6 +214,9 @@ namespace SWGL {
     }
 
     void Renderer::shutdown() {
+#ifdef SWGL_HEADLESS
+        for (auto &thread : m_drawThreads) { thread.reset(); }
+#else
 
         for (auto i = 0U; i < SWGL_NUM_DRAW_THREADS; i++) {
 
@@ -225,11 +230,13 @@ namespace SWGL {
 
             m_drawThreads[i]->join();
         }
+#endif
     }
 
 
 
     void Renderer::synchronize() {
+#ifndef SWGL_HEADLESS
 
         m_latch.reset(SWGL_NUM_DRAW_THREADS);
 
@@ -242,5 +249,7 @@ namespace SWGL {
         }
 
         m_latch.wait();
+#endif
     }
 }
+

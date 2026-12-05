@@ -1,10 +1,11 @@
 ﻿#pragma once
 
-#include <Windows.h>
 #include <memory>
 #include <map>
 #include "OpenGL.h"
+#ifndef SWGL_HEADLESS
 #include "Wiggle.h"
+#endif
 #include "Renderer.h"
 #include "VertexPipeline.h"
 #include "TextureManager.h"
@@ -25,7 +26,7 @@ namespace SWGL {
     class Context {
 
     public:
-        Context(ContextID id, HDC hdc);
+        Context(ContextID id, NativeSurface surface);
         ~Context() = default;
 
     public:
@@ -33,10 +34,10 @@ namespace SWGL {
         void shutdown();
 
     public:
-        static ContextID createContext(HDC hdc);
+        static ContextID createContext(NativeSurface surface);
         static ContextPtr getContext(ContextID id);
         static bool deleteContext(ContextID id);
-        static void setCurrentContext(ContextPtr context, HDC hdc);
+        static void setCurrentContext(ContextPtr context, NativeSurface surface);
         static const ContextPtr &getCurrentContext();
 
     public:
@@ -92,3 +93,4 @@ namespace SWGL {
         static ContextPtr m_currentContext;
     };
 }
+

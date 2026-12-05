@@ -1,6 +1,9 @@
 ﻿#pragma once
 
+#include <new>
+#if !defined(SWGL_HEADLESS)
 #include <malloc.h>
+#endif
 #include <cstdint>
 #include <limits>
 #include <stdexcept>
@@ -74,18 +77,27 @@ namespace SWGL {
             }
             else {
 
+#ifdef SWGL_HEADLESS
+                return static_cast<T *>(::operator new(n * sizeof(T), std::align_val_t(alignment)));
+#else
                 auto pv = _mm_malloc(n * sizeof(T), alignment);
                 if (pv == nullptr) {
 
                     throw std::bad_alloc();
                 }
                 return static_cast<T *>(pv);
+#endif
             }
         }
 
         void deallocate(T * const p, const size_t n) const {
 
+#ifdef SWGL_HEADLESS
+            ::operator delete(p, std::align_val_t(alignment));
+#else
             _mm_free(p);
+#endif
         }
     };
 }
+

@@ -9,6 +9,10 @@
 #include "board_startup.h"
 #include "stm32h747i_discovery.h"
 
+#ifdef IOQ3_STM32_SWGL_DEMO
+void board_swgl_demo(void);
+#endif
+
 volatile enum board_startup_stage board_startup_stage;
 volatile int32_t board_startup_status;
 volatile FRESULT board_storage_status = FR_NOT_READY;
@@ -76,8 +80,12 @@ int main(void)
     }
 
     board_startup_stage = BOARD_STARTUP_RUNNING;
+#ifdef IOQ3_STM32_SWGL_DEMO
+    board_swgl_demo();
+#endif
     for (;;) {
         __WFI();
     }
 #endif
 }
+
