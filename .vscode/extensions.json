@@ -2,7 +2,6 @@
     "recommendations": [
         "ms-vscode.cpptools",
         "ms-vscode.cmake-tools",
-        "STMicroelectronics.stm32-vscode-extension",
         "marus25.cortex-debug"
     ]
 }

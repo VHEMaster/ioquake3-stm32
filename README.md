@@ -127,9 +127,21 @@ The vendor startup/system/linker files are from CubeH7 v1.13.1. The smoke firmwa
 cmake --build --preset stm32-middleware
 ```
 
-Install the [STM32CubeIDE extension pack](https://marketplace.visualstudio.com/items?itemName=STMicroelectronics.stm32-vscode-extension) in the VS Code profile used for this workspace. In the STM32Cube Bundles view, install the ST-LINK GDB server, STM32CubeProgrammer and GNU Tools for STM32 bundles if prompted. The build task uses the Arm GNU toolchain available on PATH.
+For CM7 debugging on Windows, install the [Microsoft C/C++ extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode.cpptools). Set these two user environment variables once, using the paths from your ST installation.
 
-In Run and Debug, select **STM32 CM7 (ST-LINK)** and press F5. VS Code builds `stm32-debug`, programs the CM7 ELF through the STM32Cube debug adapter and stops at `main`. Press F5 again to continue. Once LED1 starts blinking, use Pause to halt CM7 and inspect its call stack in VS Code.
+- `IOQ3_STM32_GDB_SERVER` points to `ST-LINK_gdbserver.exe`.
+- `IOQ3_STM32_PROGRAMMER_BIN` points to the directory containing `STM32_Programmer_CLI.exe`.
+
+If both tools are already on PATH, PowerShell can obtain the paths and save them for future sessions.
+
+```powershell
+$gdbServer = (Get-Command ST-LINK_gdbserver.exe -CommandType Application -ErrorAction Stop).Source
+$programmer = (Get-Command STM32_Programmer_CLI.exe -CommandType Application -ErrorAction Stop).Source
+[Environment]::SetEnvironmentVariable('IOQ3_STM32_GDB_SERVER', $gdbServer, 'User')
+[Environment]::SetEnvironmentVariable('IOQ3_STM32_PROGRAMMER_BIN', (Split-Path -Parent $programmer), 'User')
+```
+
+Restart VS Code after setting the paths. In Run and Debug, select **STM32 CM7 (ST-LINK)** and press F5. VS Code builds `stm32-debug`, starts the local ST-LINK GDB Server, programs the CM7 ELF and runs to `main`. The Debug Console shows server startup output. Press F5 to continue and use Pause to halt CM7.
 
 **STM32 CM4 (ST-LINK)** uses Cortex-Debug. If tool discovery fails for that profile, set `armToolchainPath`, `serverpath` and `stm32cubeprogrammer` in your local launch configuration.
 
@@ -177,7 +189,8 @@ The SDRAM smoke check writes two patterns to the start, end and power-of-two wor
 - [swGL](https://github.com/h0MER247/swGL)
 - [STM32CubeH7 v1.13.1](https://github.com/STMicroelectronics/STM32CubeH7/tree/v1.13.1)
 - [CMake Presets](https://cmake.org/cmake/help/latest/manual/cmake-presets.7.html)
-- [STM32CubeIDE for Visual Studio Code debug documentation](https://dev.st.com/stm32cube-docs/stm32cubeide-vscode/latest/en/docs/markup/development/debug.html)
+- [Microsoft C/C++ launch configuration](https://code.visualstudio.com/docs/cpp/launch-json-reference)
+- [ST-LINK GDB server user manual](https://www.st.com/resource/en/user_manual/um2576-stm32cubeide-stlink-gdb-server-stmicroelectronics.pdf)
 - [Cortex-Debug launch attributes](https://github.com/Marus/cortex-debug/blob/master/debug_attributes.md)
 
 See [architecture](Documentation/Architecture.md), [asset layout](Documentation/Assets.md) and [middleware](Documentation/Middleware.md). Build and hardware status must be established by actual build logs and board tests; configuration files alone are not evidence of a working firmware.

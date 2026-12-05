@@ -87,18 +87,33 @@
         },
         {
             "name": "STM32 CM7 (ST-LINK)",
-            "type": "stlinkgdbtarget",
+            "type": "cppdbg",
             "request": "launch",
+            "program": "${workspaceFolder}/build/stm32-debug/ioq3-CM7.elf",
             "cwd": "${workspaceFolder}",
             "preLaunchTask": "Build STM32 debug",
-            "deviceName": "STM32H747XIH6",
-            "deviceCore": "Cortex-M7",
-            "serverApID": "0",
-            "serverReset": "Connect under reset",
-            "runEntry": "main",
-            "imagesAndSymbols": [
+            "MIMode": "gdb",
+            "miDebuggerPath": "arm-none-eabi-gdb",
+            "miDebuggerServerAddress": "127.0.0.1:61234",
+            "debugServerPath": "${env:IOQ3_STM32_GDB_SERVER}",
+            "debugServerArgs": "-d -k -m 0 -p 61234 -v -cp \"${env:IOQ3_STM32_PROGRAMMER_BIN}\"",
+            "serverStarted": "Waiting for debugger connection",
+            "filterStdout": true,
+            "filterStderr": true,
+            "serverLaunchTimeout": 20000,
+            "stopAtEntry": true,
+            "launchCompleteCommand": "exec-continue",
+            "hardwareBreakpoints": {
+                "require": true
+            },
+            "postRemoteConnectCommands": [
                 {
-                    "imageFileName": "${workspaceFolder}/build/stm32-debug/ioq3-CM7.elf"
+                    "description": "Program the CM7 ELF",
+                    "text": "-target-download"
+                },
+                {
+                    "description": "Reset the target",
+                    "text": "-interpreter-exec console \"monitor reset\""
                 }
             ]
         },
