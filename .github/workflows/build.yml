@@ -27,6 +27,26 @@ jobs:
       - uses: actions/checkout@v4
         with:
           lfs: false
+      - name: Check relative asset destination
+        shell: powershell
+        run: |
+          $prepareAssets = (Resolve-Path 'Scripts/Prepare-Assets.ps1').Path
+          $testRoot = Join-Path $env:RUNNER_TEMP 'prepare-assets'
+          $shellDir = Join-Path $testRoot 'shell'
+          $processDir = Join-Path $testRoot 'process'
+          New-Item -ItemType Directory -Path $shellDir, $processDir -Force | Out-Null
+          Set-Content -LiteralPath (Join-Path $testRoot 'default.cfg') -Value '// asset path test'
+          Compress-Archive -LiteralPath (Join-Path $testRoot 'default.cfg') -DestinationPath (Join-Path $testRoot 'baseq3.zip')
+
+          Set-Location -LiteralPath $shellDir
+          [System.Environment]::CurrentDirectory = $processDir
+          & $prepareAssets -Source $testRoot -Destination 'build/Debug' -BaseOnly
+          if (-not (Test-Path -LiteralPath (Join-Path $shellDir 'build/Debug/baseq3/default.cfg'))) {
+            throw 'Asset destination did not resolve relative to the PowerShell location'
+          }
+          if (Test-Path -LiteralPath (Join-Path $processDir 'build')) {
+            throw 'Asset preparation wrote to the process working directory'
+          }
       - name: Configure and build Windows reference
         shell: pwsh
         run: |

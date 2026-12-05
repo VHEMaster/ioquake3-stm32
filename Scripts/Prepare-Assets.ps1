@@ -7,7 +7,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $Source = (Resolve-Path -LiteralPath $Source).Path
-$Destination = [System.IO.Path]::GetFullPath($Destination)
+$Destination = $PSCmdlet.GetUnresolvedProviderPathFromPSPath($Destination)
 $games = @('baseq3', 'missionpack')
 if ($BaseOnly) { $games = @('baseq3') }
 

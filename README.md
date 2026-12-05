@@ -88,7 +88,7 @@ ctest --preset host-static-debug
 
 This build uses the same GL1 engine with `qagame`, `cgame` and `ui` linked into the executable. The static VM dispatcher supports baseq3 and bypasses module DLLs and QVMs. It uses each module's normal shutdown and init calls on map restart. Module C statics live for the process lifetime. The desktop filesystem retains ZIP/PK3 support.
 
-With the game archives already available, prepare assets and launch on Windows:
+With the game archives already available, run these commands from the repository root. The asset script resolves a relative `-Destination` from the current PowerShell location.
 
 ```powershell
 .\Scripts\Prepare-Assets.ps1 -BaseOnly -Destination build/host-static-debug/desktop/Debug
