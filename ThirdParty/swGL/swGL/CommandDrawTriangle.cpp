@@ -228,15 +228,18 @@ namespace SWGL {
         float origin[4];
         float dx, dy;
 
-        INLINED float at(float x, float y, unsigned pixel) const {
-
-            return origin[pixel] + (x * dx + y * dy);
+        INLINED float quadDelta(float x, float y) const {
+            return x * dx + y * dy;
         }
 
-        INLINED float colorAt(float x, float y, unsigned pixel) const {
-
-            return origin[pixel] + multiplyAdd(x, dx, y * dy);
+        INLINED float colorDelta(float x, float y) const {
+            return multiplyAdd(x, dx, y * dy);
         }
+
+        INLINED float at(float delta, unsigned pixel) const {
+            return origin[pixel] + delta;
+        }
+
     };
 
     struct GradientSetup {
@@ -433,6 +436,7 @@ namespace SWGL {
                     uint32_t depths[4];
                     if (depthTest) {
 
+                        const float zDelta = z.quadDelta(sampleX, sampleY);
                         for (unsigned pixel = 0; pixel < 4; ++pixel) {
 
                             const unsigned bit = 1u << pixel;
@@ -440,7 +444,7 @@ namespace SWGL {
 
                                 continue;
                             }
-                            const unsigned int candidate = roundToInt(clampUnit(z.at(sampleX, sampleY, pixel)) * 16777215.0f);
+                            const unsigned int candidate = roundToInt(clampUnit(z.at(zDelta, pixel)) * 16777215.0f);
                             if (!passesTest(depthFunction, candidate, depth[pixel])) {
 
                                 visible &= ~bit;
@@ -463,12 +467,13 @@ namespace SWGL {
                     // Three positions of the quad determine the texture footprint. Sample colors only for surviving pixels.
                     constexpr unsigned footprint = 0b1110;
                     const unsigned positions = visible | (needsNeighborW ? footprint : 0u);
+                    const float wDelta = reciprocalW.quadDelta(sampleX, sampleY);
                     float w[4];
                     for (unsigned pixel = 0; pixel < 4; ++pixel) {
 
                         if (positions & (1u << pixel)) {
 
-                            w[pixel] = 1.0f / reciprocalW.at(sampleX, sampleY, pixel);
+                            w[pixel] = 1.0f / reciprocalW.at(wDelta, pixel);
                         }
                     }
 
@@ -480,23 +485,31 @@ namespace SWGL {
                         const auto &texture = *tg.state;
                         const bool needsFootprint = texture.is2D && texture.texParams.isUsingMipMapping;
                         const unsigned samplePositions = visible | (needsFootprint ? footprint : 0u);
+                        const float ds = tg.s.quadDelta(sampleX, sampleY);
+                        const float dt = tg.t.quadDelta(sampleX, sampleY);
+                        const float dr = texture.is2D ? 0.0f : tg.r.quadDelta(sampleX, sampleY);
+                        const float dq = tg.usesPositionReciprocal ? 0.0f : tg.q.quadDelta(sampleX, sampleY);
                         auto &quad = coordinates[unit];
                         for (unsigned pixel = 0; pixel < 4; ++pixel) {
 
                             if (samplePositions & (1u << pixel)) {
 
                                 const float reciprocal = tg.usesPositionReciprocal ? w[pixel] :
-                                    1.0f / tg.q.at(sampleX, sampleY, pixel);
+                                    1.0f / tg.q.at(dq, pixel);
                                 quad[pixel] = {
-                                    tg.s.at(sampleX, sampleY, pixel) * reciprocal,
-                                    tg.t.at(sampleX, sampleY, pixel) * reciprocal,
-                                    texture.is2D ? 0.0f : tg.r.at(sampleX, sampleY, pixel) * reciprocal
+                                    tg.s.at(ds, pixel) * reciprocal,
+                                    tg.t.at(dt, pixel) * reciprocal,
+                                    texture.is2D ? 0.0f : tg.r.at(dr, pixel) * reciprocal
                                 };
                             }
                         }
                         samples[unit] = texture.texData->selectMipMaps(texture.texParams, quad);
                     }
 
+                    const float dAlpha = alpha.quadDelta(sampleX, sampleY);
+                    const float dRed = red.colorDelta(sampleX, sampleY);
+                    const float dGreen = green.colorDelta(sampleX, sampleY);
+                    const float dBlue = blue.colorDelta(sampleX, sampleY);
                     for (unsigned pixel = 0; pixel < 4; ++pixel) {
 
                         if (!(visible & (1u << pixel))) {
@@ -504,10 +517,10 @@ namespace SWGL {
                             continue;
                         }
                         const ARGBColor primary = {
-                            alpha.at(sampleX, sampleY, pixel) * w[pixel],
-                            red.colorAt(sampleX, sampleY, pixel) * w[pixel],
-                            green.colorAt(sampleX, sampleY, pixel) * w[pixel],
-                            blue.colorAt(sampleX, sampleY, pixel) * w[pixel]
+                            alpha.at(dAlpha, pixel) * w[pixel],
+                            red.at(dRed, pixel) * w[pixel],
+                            green.at(dGreen, pixel) * w[pixel],
+                            blue.at(dBlue, pixel) * w[pixel]
                         };
                         auto color = primary;
                         for (unsigned unit = 0; unit < textureCount; ++unit) {
